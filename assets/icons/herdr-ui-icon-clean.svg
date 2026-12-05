@@ -17,7 +17,8 @@ viewBox="0 0 3777.87 3777.87"
    ]]>
   </style>
  </defs>
- <g id="Camada_x0020_1">
+ <clipPath id="tile"><rect width="3777.87" height="3777.87" rx="831.1"/></clipPath>
+ <g id="Camada_x0020_1" clip-path="url(#tile)">
   <metadata id="CorelCorpID_0Corel-Layer"/>
   <rect class="fil0" x="-0" y="-0" width="3777.87" height="3777.87"/>
   <g id="_2064016430272">
