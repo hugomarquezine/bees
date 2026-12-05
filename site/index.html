@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bees</title>
+<meta name="description" content="Bees: vários agentes de IA trabalhando lado a lado, cada um no seu terminal. Grátis e open source, para Windows.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a product launch page, calm and confident, like a hardware maker's
+   IDEA the hive: honey field, honeycomb cells, a bee for every agent
+   PICTURE the app window rising out of the honey band; the Colmeia grid of live bees
+   COLOUR honey #FFDB22 field, ink #121111, white; red only for "precisa de você"
+   TYPE Inter Tight 800 display + Inter text, JetBrains Mono inside terminals
+   LAYOUT laptop: name and icon over honey, app window straddling into white; phone: name, icon, buttons, window */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0d0c);--ink:light-dark(#121111,#f4f1ea);--mute:light-dark(#5b5853,#a8a39a);--line:light-dark(#e6e2da,#2a2825);--soft:light-dark(#f6f4ef,#171614);--honey:#FFDB22;--honey2:#f2c400;--coal:#121111;--red:#E5484D;--green:#2fb36a;--win:#1a1918;--win2:#232220;--wink:#e9e5dc}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;letter-spacing:-.025em;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(34px,5vw,56px);font-weight:800}
+h3{font-size:21px;font-weight:700;letter-spacing:-.01em;line-height:1.2}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(56px,8vw,120px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.lead{font-size:clamp(18px,2vw,22px);color:var(--mute);max-width:36em}
+kbd{font:500 14px "JetBrains Mono",ui-monospace,monospace;padding:2px 7px;border-radius:6px;border:1px solid var(--line);background:var(--soft);white-space:nowrap}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 24px;border-radius:999px;font:600 16px Inter,system-ui,sans-serif;text-decoration:none;white-space:nowrap;transition:transform .15s ease,background .15s ease}
+.btn:hover{transform:translateY(-1px)}
+.btn:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.btn.dark{background:var(--coal);color:#fff}
+.btn.dark:hover{background:#2b2a28}
+.btn.line{border:2px solid var(--coal);color:var(--coal)}
+.btn svg{width:18px;height:18px;flex:none}
+/* nav */
+.nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--honey) 86%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);color:var(--coal)}
+.nav .wrap{display:flex;align-items:center;gap:24px;height:60px;padding-inline:max(5vw,16px)}
+.brand{display:flex;align-items:center;gap:10px;font:800 20px "Inter Tight",sans-serif;text-decoration:none;letter-spacing:-.02em}
+.brand svg{width:30px;height:30px}
+.links{display:flex;gap:22px;margin-left:auto;font-size:15px;font-weight:500}
+.links a{text-decoration:none;opacity:.78}
+.links a:hover{opacity:1}
+.nav .btn{min-height:38px;padding:0 16px;font-size:14px}
+/* hero */
+.hero{background:var(--honey);color:var(--coal);padding-bottom:0;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:center;gap:32px}
+.hero h1{font-size:clamp(84px,15vw,200px);font-weight:800;letter-spacing:-.05em;line-height:.9}
+.hero .tag{font:700 clamp(26px,3.2vw,40px)/1.1 "Inter Tight",sans-serif;letter-spacing:-.02em;margin-top:18px;max-width:15em}
+.hero .sub{font-size:clamp(17px,1.6vw,20px);margin-top:18px;max-width:31em;color:#2d2b27}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.meta{margin-top:14px;font-size:14px;color:#4a463c}
+.bigicon{justify-self:center;width:min(100%,460px);aspect-ratio:1;filter:drop-shadow(0 30px 40px rgba(60,45,0,.28));transform:rotate(-6deg)}
+@media(prefers-reduced-motion:no-preference){.bigicon{animation:hover 6s ease-in-out infinite}}
+@keyframes hover{50%{transform:rotate(-4deg) translateY(-10px)}}
+/* app window */
+.stage{margin-top:clamp(40px,6vw,80px);position:relative}
+.stage::after{content:"";position:absolute;left:-50vw;right:-50vw;bottom:0;height:42%;background:var(--bg);z-index:0}
+.win{position:relative;z-index:1;background:var(--win);color:var(--wink);border-radius:16px 16px 14px 14px;box-shadow:0 40px 80px -20px rgba(40,30,0,.45),0 0 0 1px rgba(0,0,0,.25);overflow:hidden;font-size:13.5px}
+.bar{display:flex;align-items:center;gap:10px;height:40px;padding:0 14px;background:#121110;border-bottom:1px solid #2c2a27}
+.bar svg{width:18px;height:18px}
+.bar b{font-weight:600;font-size:13px}
+.bar .tabs{display:flex;gap:4px;margin-left:18px;overflow:hidden}
+.bar .tabs span{padding:5px 12px;border-radius:7px;color:#a39e94;white-space:nowrap;font-size:12.5px}
+.bar .tabs span.on{background:#2a2826;color:#fff}
+.dots{margin-left:auto;display:flex;gap:14px;color:#7d786f;font-size:15px}
+.body{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:430px}
+.side{background:var(--win2);border-right:1px solid #2c2a27;padding:14px 10px;display:flex;flex-direction:column;gap:3px}
+.side h4{margin:10px 8px 6px;font:600 11.5px Inter,sans-serif;color:#8a857b;display:flex;justify-content:space-between;align-items:center}
+.side h4 svg{width:16px;height:16px}
+.sp{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:8px;color:#d6d1c6}
+.sp.on{background:#33302c;color:#fff}
+.sp i{width:9px;height:9px;border-radius:3px;flex:none}
+.ag{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 8px;border-radius:8px}
+.ag svg{width:22px;height:22px}
+.ag small{color:#8a857b;font-size:11.5px;white-space:nowrap}
+.ag .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ag.need{background:rgba(229,72,77,.14)}
+.ag.need small{color:#ff8a8d}
+.newp{margin-top:auto;display:flex;gap:6px}
+.newp span{flex:1;text-align:center;padding:7px 0;border-radius:8px;border:1px solid #3a3733;color:#bdb7ab;font-size:12px}
+.panes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.term{padding:16px 18px;font:12.5px/1.65 "JetBrains Mono",ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow:hidden;color:#d9d4ca}
+.term+.term{border-left:1px solid #2c2a27}
+.term .h{color:#fff;font-weight:500}
+.term .y{color:var(--honey)}
+.term .g{color:#64d391}
+.term .r{color:#ff8a8d}
+.term .m{color:#7f7a71}
+.term .box{display:block;border:1px solid #514c45;border-radius:8px;padding:8px 10px;margin-top:10px;color:#fff}
+.note{position:relative;z-index:1;text-align:center;font-size:13px;color:var(--mute);margin-top:14px}
+/* sections */
+.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 64px;align-items:end;margin-bottom:clamp(36px,5vw,64px)}
+.head .lead{justify-self:start}
+.keys{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px;font-size:15px;color:var(--mute)}
+/* colmeia */
+.hive{background:var(--coal);color:#f4f1ea}
+.hive .lead{color:#b9b3a7}
+.hive kbd{background:#211f1d;border-color:#3a3733;color:#f4f1ea}
+.hivegrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);gap:48px;align-items:center}
+.comb{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 6px;padding:10px 0 40px;margin-right:8%}
+.cell{position:relative;aspect-ratio:100/112;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#26231f;display:grid;place-items:center;margin-bottom:-26%}
+.cell:nth-child(12n+7),.cell:nth-child(12n+8),.cell:nth-child(12n+9),.cell:nth-child(12n+10),.cell:nth-child(12n+11),.cell:nth-child(12n+12){transform:translateX(calc(50% + 3px))}
+.cell.full{background:radial-gradient(circle at 50% 35%,#4a3c0e,#2b2412)}
+.cell.drip{background:radial-gradient(circle at 50% 70%,#7a5d00,#2e2610)}
+.cell svg{width:62%;height:62%;overflow:visible}
+.cell .lbl{position:absolute;bottom:17%;font-size:10.5px;color:#a8a194;white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){.cell.work svg{animation:fly 1.8s ease-in-out infinite}.cell.work:nth-child(3n) svg{animation-delay:-.6s}.cell.work:nth-child(3n+1) svg{animation-delay:-1.2s}.cell.need svg{animation:blink 1.2s steps(2) infinite}}
+@keyframes fly{0%,100%{transform:translate(0,0) rotate(-4deg)}50%{transform:translate(3px,-9px) rotate(5deg)}}
+@keyframes blink{50%{opacity:.45}}
+.legend{display:grid;gap:22px}
+.leg{display:grid;grid-template-columns:52px minmax(0,1fr);gap:16px;align-items:center}
+.leg svg{width:52px;height:52px}
+.leg b{display:block;font-size:17px}
+.leg span{color:#b9b3a7;font-size:15px}
+/* abrir projeto */
+.open{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(32px,6vw,88px);align-items:center}
+.dlg{background:var(--soft);border:1px solid var(--line);border-radius:22px;padding:26px;box-shadow:0 24px 60px -30px rgba(0,0,0,.25)}
+.dlg .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.dlg .top b{font:700 22px "Inter Tight",sans-serif}
+.pick{display:flex;align-items:center;gap:14px;padding:16px;border-radius:14px;background:var(--honey);color:var(--coal);font-weight:600}
+.pick svg{width:28px;height:28px;flex:none}
+.pick small{display:block;font-weight:400;font-size:14px;color:#4a463c}
+.rec{margin-top:18px;font-size:14px;color:var(--mute)}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 6px;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.row .p{font-size:13px;color:var(--mute);font-family:"JetBrains Mono",monospace;overflow-wrap:anywhere}
+.row .t{font-weight:600}
+.row .tg{font-size:12.5px;color:var(--mute);white-space:nowrap}
+.with{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.with span{padding:7px 14px;border-radius:999px;border:1px solid var(--line);font-size:14px}
+.with span.on{background:var(--coal);color:#fff;border-color:var(--coal)}
+.steps{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:18px}
+.steps li{display:grid;grid-template-columns:36px minmax(0,1fr);gap:14px}
+.steps li i{width:36px;height:36px;border-radius:50%;background:var(--honey);color:var(--coal);display:grid;place-items:center;font:700 15px Inter,sans-serif;font-style:normal}
+.steps li span{color:var(--mute)}
+/* recursos */
+.soft{background:var(--soft)}
+.feats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.feat{background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:26px}
+.feat svg{width:34px;height:34px;margin-bottom:18px;color:var(--ink)}
+.feat p{color:var(--mute);font-size:15.5px;margin-top:8px}
+.from{margin-top:20px;font-size:14px;color:var(--mute)}
+/* open source */
+.os{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,6vw,88px);align-items:start}
+.credit{border-left:4px solid var(--honey);padding:4px 0 4px 22px;display:grid;gap:14px}
+.credit p{color:var(--mute)}
+.credit a{font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-top:28px}
+.facts div{background:var(--bg);padding:18px 20px}
+.facts b{display:block;font:700 22px "Inter Tight",sans-serif}
+.facts span{font-size:14px;color:var(--mute)}
+/* download */
+.dl{background:var(--honey);color:var(--coal)}
+.dlbox{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:center}
+.dlbox>svg{width:clamp(110px,14vw,180px);height:auto;aspect-ratio:1;filter:drop-shadow(0 20px 30px rgba(60,45,0,.3))}
+.dl .lead{color:#3a372f}
+.dl .steps li i{background:var(--coal);color:var(--honey)}
+.dl .steps li span{color:#3a372f}
+.warn{margin-top:20px;padding:16px 18px;border-radius:14px;background:rgba(18,17,17,.08);font-size:15px;color:#2d2b27}
+.warn b{color:var(--coal)}
+footer{padding:36px max(5vw,16px);font-size:14px;color:var(--mute)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center}
+footer .brand{color:var(--ink);font-size:17px}
+footer .brand svg{width:24px;height:24px}
+footer nav{display:flex;flex-wrap:wrap;gap:8px 22px;margin-left:auto}
+footer a{text-decoration:none}
+footer a:hover{text-decoration:underline}
+@media(max-width:1000px){.feats{grid-template-columns:repeat(2,minmax(0,1fr))}.links{display:none}.nav .btn{margin-left:auto}.panes .term+.term{display:none}.panes{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.hero .wrap,.hivegrid,.open,.os,.head{grid-template-columns:minmax(0,1fr)}.bigicon{width:min(70vw,340px);grid-row:2;justify-self:start;margin-top:8px}.dlbox{grid-template-columns:minmax(0,1fr)}.body{grid-template-columns:minmax(0,1fr)}.side{display:none}.legend{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){body{font-size:16px}.feats{grid-template-columns:minmax(0,1fr)}.bar .tabs span:not(.on){display:none}.comb{grid-template-columns:repeat(4,minmax(0,1fr))}.cell:nth-child(12n+7),.cell:nth-child(12n+8),.cell:nth-child(12n+9),.cell:nth-child(12n+10),.cell:nth-child(12n+11),.cell:nth-child(12n+12){transform:none}.cell:nth-child(8n+5),.cell:nth-child(8n+6),.cell:nth-child(8n+7),.cell:nth-child(8n+8){transform:translateX(calc(50% + 3px))}.cell:nth-child(n+13){display:none}.legend{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:minmax(0,1fr)}.body{min-height:360px}.ctas .btn{flex:1 1 100%;justify-content:center}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs><clipPath id="beeclip"><ellipse cx="32" cy="36" rx="11.5" ry="16"/></clipPath></defs>
+<symbol id="ico" viewBox="0 0 3777.87 3777.87"><defs> <style type="text/css"> .bi-str0 {stroke:#373435;stroke-width:5.38;stroke-miterlimit:22.9256} .bi-fil0 {fill:#FEFEFE} .bi-fil3 {fill:#373435} .bi-fil2 {fill:#FFDB22} .bi-fil1 {fill:#121111} .bi-fil4 {fill:#121111} </style> </defs> <clipPath id="bi-tile"><rect width="3777.87" height="3777.87" rx="831.1"/></clipPath> <g clip-path="url(#bi-tile)"> <rect class="bi-fil0" x="-0" y="-0" width="3777.87" height="3777.87"/> <g> <path class="bi-fil1" d="M1167.87 3067.41c0,164.53 -11.24,341.19 83.08,487.31 33.32,51.64 105.53,128.34 122.56,89.85 8.14,-18.4 -62.21,-211.55 -45.06,-229.61 13.68,-14.41 31.54,-26.55 55.66,-33 32.76,140.63 65.04,215.34 156.28,328.64 13.36,16.59 36.6,40.97 64.64,67.27l1059.55 0c32.71,-33.96 67.18,-72.71 100.32,-116.02 85.97,-112.36 145.28,-187.88 219,-318.33 125.18,-221.48 252.46,-532.29 237.93,-838.8 60.39,29.32 194.71,212.04 237.35,289.68 42.39,77.17 54.56,116.44 48.39,220.82 -4.59,77.6 -18.27,157.45 -38.03,230.72 -43.26,160.36 -146.42,373.38 -260.93,531.92l543.99 0c4.51,-42.31 7.51,-85.05 10.69,-126.8 8.67,-113.96 10.11,-257.27 -1.34,-373.04 -18.1,-182.99 -70.23,-366.85 -141.44,-533.52 -91.82,-214.92 -249.04,-401.93 -435.18,-541.22 -11.1,-8.3 -13.95,-11 -26.61,-19.26l-31.51 -20.92c91.74,0 160.95,-6.97 249.06,-6.51 129.99,0.68 267.57,-20.05 401.59,-55.43l0 -2101.16 -1321.64 0c-66.8,97.34 -144.39,208.18 -194.05,308.55 -35.67,72.1 -80.62,141.18 -110.5,217.15 -5.9,15.01 -7.89,24.83 -13.96,38.46 -71.07,159.45 -130.38,322.43 -178.38,490.03 -14.36,50.12 -53.57,189.88 -57.52,237.36 -108.76,-125.13 -267.3,-247.6 -441.67,-285.71 -37.23,-8.13 -86.7,-19.43 -122.23,-21.94 -195.24,-13.79 -160.11,6.21 -274.88,6.21 0,-121.93 -52.64,-304.15 -90.86,-420.28 -8.57,-26.04 -14.08,-36.55 -24.33,-60.86 -42.38,-100.56 -93.94,-195.03 -154.79,-284.27 -61.58,-90.32 -129.11,-162.48 -204.43,-224.71l-383.67 0c13.93,7.22 27.35,14.06 39.95,19.25 111.49,45.88 219.68,131.25 295.81,221.88l118.69 143.43c76.17,110.2 126.52,222.95 170.25,353.99 22.86,68.5 56.43,206.35 56.43,290.88l-124.41 45.97c-32.41,14.69 -89.52,44.15 -124.61,52.32 -20.83,-31.11 -31.73,-66.51 -51.02,-99.69 -10.28,-17.68 -19.64,-30.7 -29.7,-48.93 -11.44,-20.71 -14.87,-30.77 -27.93,-50.71 -59.78,-91.3 -131.84,-179.9 -216.93,-248.34 -45.71,-36.76 -83.93,-71.44 -134.33,-101.57 -18,-10.76 -30.58,-18.38 -49.14,-29.49 -42.05,-25.16 -84.2,-45.71 -128.01,-64.37l0 210.57c17.71,9.55 33.72,19.32 56.07,30.59 93.38,47.1 169.75,116.84 242.92,189.58 6.51,6.47 12.5,13.51 18.81,20.51l102.7 133.21c11.07,17.37 18.06,29.74 30.52,48.12 22.17,32.73 45.01,67.39 48.45,108.82 -252.24,67.36 -448.74,366.12 -396.1,679.11 52.55,312.47 88,408.35 187.01,552.35 157.04,228.39 136.77,140.33 82.19,-43.12 -57.47,-193.16 -88.4,-388 -102.93,-587.91 -32.6,-448.7 505.33,-524.63 851.78,-486.54 140.42,15.44 295.19,114.96 363.09,237.87 71.01,128.52 97.21,257.83 89.7,408.44 -7.08,141.9 -80.2,362.45 -166.71,482.03l-81.78 114.81c-36.57,42.51 -80.4,96.77 -124.13,131.44l-169.18 125.7c-24.26,13.45 -44.77,22.54 -69.78,35.06 -81.39,225.17 94.77,194.6 205.25,192.14z"/> <g> <path class="bi-fil0" d="M2739.26 0c-27.12,33.67 -50.18,63.13 -63.01,80.42 -250.64,337.79 -458.2,775.07 -547.22,1209.32 -32.05,156.32 -64.44,357.74 -51.96,520.42 14.73,191.91 73.86,47.01 102.9,2.08 37.36,-57.78 82.2,-123.87 120.89,-174.1 102.18,-132.64 149.12,-196.15 266.46,-316.67 339.58,-348.8 716.82,-640.83 1210.54,-799.47l0 -522.01 -1038.61 0z"/> <path class="bi-fil0" d="M3777.87 708.92c-295.67,96.45 -588.06,275.35 -808,451.47l-97.41 79.6c-55.45,42.11 -322.39,303.02 -386.77,386.38 -72.98,94.49 -135.76,162.23 -207.3,271.16 -120.24,183.08 -40.19,56.54 462.21,62.48 302.19,3.57 599.26,3.52 894.23,-55.76 51.49,-10.35 98.89,-21.51 143.04,-33.63l0 -1161.7z"/> <path class="bi-fil2" d="M2449.2 2114.25c83.69,359.97 -197.13,796.85 -350.13,1006.25 -35.37,48.41 -115.78,149.44 -158.56,188.75l-126.93 128.5c-45.38,40.72 -111.29,57 -2.94,140.18l101.2 75.77c131.23,90.55 152.22,107.37 225.86,49.36 259.87,-204.69 476.65,-465.86 617.19,-778.7 82.33,-183.27 155.59,-412.24 129.14,-635.74 -4.47,-37.76 -1.7,-41.38 -29.68,-55.77 -98.82,-50.83 -303.67,-123.82 -405.14,-118.6z"/> <path class="bi-fil2" d="M3208.62 3777.87c114.51,-158.54 217.66,-371.56 260.93,-531.92 19.77,-73.27 33.44,-153.12 38.03,-230.72 6.18,-104.38 -6,-143.65 -48.39,-220.82 -42.64,-77.64 -176.95,-260.36 -237.35,-289.68 14.53,306.51 -112.76,617.32 -237.93,838.8 -73.72,130.44 -133.04,205.97 -219,318.33 -33.14,43.32 -67.61,82.06 -100.32,116.02l544.03 0z"/> </g> </g> <circle class="bi-fil1 bi-str0" cx="1073.43" cy="2007.32" r="593.36"/> <circle class="bi-fil0 bi-str0" cx="1073.43" cy="2007.32" r="425.77"/> <circle class="bi-fil3 bi-str0" cx="1073.43" cy="2007.32" r="35.76"/> <path class="bi-fil4" d="M382.08 2728.69c27.75,-118.8 163.39,-154.43 181.6,-110.8 22.03,52.78 15.33,314.29 -93.64,328.24 -88.11,11.27 -101.66,-158.82 -87.97,-217.44z"/> <path class="bi-fil4" d="M704.02 2856.95c26.04,-121.35 163.94,-158 182.32,-113.99 22.03,52.78 15.33,314.3 -93.64,328.24 -88.21,11.29 -101.27,-155.58 -88.68,-214.25z"/> <path class="bi-fil4" d="M593.16 2776.25c10.56,37.72 100.49,18.43 81.19,74.18 -24.71,8.54 -16.82,3.15 -33.74,-0.34 -0.42,-2.05 -20.2,-15.24 -24.06,-16.04 -0.14,-0.65 -51.84,-57.79 -23.4,-57.79z"/> </g> <metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTpkYjI3YjI4OC03MGUzLTQ2Y2EtODk5YS1jNWMxOWMzZWVmMjEAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaLmZBLbfdcJyhSCyLqmWkj0AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo3YTE1M2Q5NS01MjU3LTQzNWUtYWYyYy0yNjU4ZWVhNjQ2YzVscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNo5g3aZdKXlK+fIUtmtvs06AAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggd3pFfuZJXwZvcDotwlnX/+F0mcTQr8hNi2ogFRkfZRqkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaH584m6j7dTJj2BTzniYUTUAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIBrtp+InG8TACHTBQ0V0AAkcdTK+QKOhwK2nLmahIA4bZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GRdFZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmRiMjdiMjg4LTcwZTMtNDZjYS04OTlhLWM1YzE5YzNlZWYyMS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjJiNDhiZDY1LWJmN2UtNDZhOC04NGZkLTYzODhmYzdhM2RmMXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCB3ekV+5klfBm9wOi3CWdf/4XSZxNCvyE2LaiAVGR9lGqJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggPqib1nVmAsmHUT8tFihNWN5PYtEOptd/seT7su+VUNmiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggJzINjmDibDN6E649eUTCOhQag8nmfwodXq9IynLsz+90Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQMNEHLreLL1UN7xwxbz+p+xVR4lUtzO8gqJdgAQPrXAORso6qDBGvQTEa1ctgvBRg6Y5SWreIKxDDPlL1NgIkCE=</c2pa:manifest></metadata></symbol>
+<symbol id="bee" viewBox="0 0 64 64"><g fill="#FFF8E6" stroke="#2A2C30" stroke-width="2.4" stroke-linejoin="round"><ellipse cx="20" cy="27" rx="10" ry="6.6" transform="rotate(-28 20 27)"/><ellipse cx="44" cy="27" rx="10" ry="6.6" transform="rotate(28 44 27)"/></g><g fill="none" stroke="#2A2C30" stroke-width="2.2" stroke-linecap="round"><path d="M28.5 21C27.5 16 25 13.5 22 12.6"/><path d="M35.5 21C36.5 16 39 13.5 42 12.6"/></g><circle cx="21.8" cy="12.4" r="2" fill="#2A2C30"/><circle cx="42.2" cy="12.4" r="2" fill="#2A2C30"/><path d="M30 51L32 56L34 51Z" fill="#2A2C30"/><ellipse cx="32" cy="36" rx="11.5" ry="16" fill="#2A2C30" stroke="#FFF8E6" stroke-opacity=".25" stroke-width="1"/><g clip-path="url(#beeclip)" fill="var(--stripe,#F6C343)"><rect x="18" y="32.5" width="28" height="4"/><rect x="18" y="41" width="28" height="4"/></g></symbol>
+<symbol id="b-work" viewBox="0 0 64 64"><use href="#bee" style="--stripe:#F6C343"/></symbol>
+<symbol id="b-need" viewBox="0 0 64 64"><use href="#bee" style="--stripe:#E5484D"/><circle cx="52" cy="12" r="8" fill="#E5484D"/><rect x="51" y="7" width="2" height="6" rx="1" fill="#fff"/><circle cx="52" cy="16" r="1.2" fill="#fff"/></symbol>
+<symbol id="b-done" viewBox="0 0 64 64"><use href="#bee" style="--stripe:#2fb36a"/><path d="M52 3c4 6 6 9 6 12a6 6 0 0 1-12 0c0-3 2-6 6-12z" fill="#F6A623" stroke="#2A2C30" stroke-width="1.4"/></symbol>
+<symbol id="b-idle" viewBox="0 0 64 64"><g opacity=".75"><use href="#bee" style="--stripe:#9a958c"/></g><text x="47" y="15" font-family="Inter,sans-serif" font-weight="700" font-size="11" fill="#cfc9bd">z</text><text x="54" y="8" font-family="Inter,sans-serif" font-weight="700" font-size="8" fill="#cfc9bd">z</text></symbol>
+<symbol id="hex" viewBox="0 0 24 24"><path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+<symbol id="dl" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="gh" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.3l2 2.2h8.7A1.5 1.5 0 0 1 21 9.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+<symbol id="win" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5.3l7.4-1v7.2H3zm8.4-1.2L21 2.8v8.7h-9.6zM3 12.5h7.4v7.2L3 18.7zm8.4 0H21v8.7l-9.6-1.3z"/></symbol>
+</svg>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><svg><use href="#ico"/></svg>Bees</a>
+    <nav class="links" aria-label="Seções">
+      <a href="#colmeia">Colmeia</a>
+      <a href="#abrir-projeto">Abrir projeto</a>
+      <a href="#recursos">Recursos</a>
+      <a href="#open-source">Open source</a>
+    </nav>
+    <a class="btn dark" href="#baixar"><svg><use href="#dl"/></svg>Baixar</a>
+  </div>
+</header>
+
+<main id="top">
+<section class="band hero">
+  <div class="wrap">
+    <div>
+      <h1>Bees</h1>
+      <p class="tag">Todos os seus agentes de IA trabalhando juntos, numa janela só.</p>
+      <p class="sub">Claude Code, Codex e outros agentes lado a lado, cada um no seu terminal, organizados em espaços. Quando um termina ou precisa de você, você vê na hora.</p>
+      <div class="ctas">
+        <a class="btn dark" href="https://github.com/hugomarquezine/bees/releases/download/v0.1.0/Bees-windows-x64.zip"><svg><use href="#win"/></svg>Baixar para Windows</a>
+        <a class="btn line" href="https://github.com/hugomarquezine/bees"><svg><use href="#gh"/></svg>Ver no GitHub</a>
+      </div>
+      <p class="meta">Grátis e open source. Windows 10 e 11, 64 bits.</p>
+    </div>
+    <svg class="bigicon" role="img" aria-label="Ícone do Bees"><use href="#ico"/></svg>
+  </div>
+
+  <div class="wrap stage">
+    <div class="win" role="img" aria-label="Janela do Bees com espaços, agentes e dois terminais rodando Claude Code">
+      <div class="bar">
+        <svg><use href="#ico"/></svg><b>Bees</b>
+        <div class="tabs"><span class="on">Checkout novo</span><span>Testes do carrinho</span><span>Deploy</span></div>
+        <div class="dots"><svg width="16" height="16" style="color:#a39e94"><use href="#hex"/></svg><span>+</span></div>
+      </div>
+      <div class="body">
+        <aside class="side">
+          <h4>Espaços</h4>
+          <div class="sp on"><i style="background:#FFDB22"></i>loja-online</div>
+          <div class="sp"><i style="background:#5b9dff"></i>app-clinica</div>
+          <div class="sp"><i style="background:#2fb36a"></i>api-pagamentos</div>
+          <div class="sp"><i style="background:#c77dff"></i>portfolio</div>
+          <h4>Agentes <svg style="color:#FFDB22"><use href="#hex"/></svg></h4>
+          <div class="ag"><svg><use href="#b-work"/></svg><span class="nm">Claude · checkout</span><small>4 min</small></div>
+          <div class="ag need"><svg><use href="#b-need"/></svg><span class="nm">Codex · pagamentos</span><small>precisa de você</small></div>
+          <div class="ag"><svg><use href="#b-done"/></svg><span class="nm">Claude · clínica</span><small>pronto</small></div>
+          <div class="ag"><svg><use href="#b-idle"/></svg><span class="nm">Claude · portfolio</span><small>parado</small></div>
+          <div class="newp"><span>+ Novo espaço</span><span>Abrir projeto</span></div>
+        </aside>
+        <div class="panes">
+<div class="term"><span class="h">claude</span> <span class="m">~/loja-online</span>
+
+<span class="y">›</span> Refaz o checkout em uma página só e mantém os testes passando
+
+<span class="m">●</span> Lendo src/checkout/… (14 arquivos)
+<span class="m">●</span> Plano: juntar endereço, frete e pagamento
+<span class="g">✓</span> Editado CheckoutPage.tsx  <span class="g">+182</span> <span class="r">−96</span>
+<span class="g">✓</span> Editado useFrete.ts      <span class="g">+41</span> <span class="r">−12</span>
+<span class="m">●</span> Rodando npm test…
+<span class="g">✓</span> 128 testes passaram
+<span class="y">✱</span> Ajustando o layout no celular…</div>
+<div class="term"><span class="h">codex</span> <span class="m">~/api-pagamentos</span>
+
+<span class="y">›</span> Adiciona Pix com QR dinâmico na API
+
+<span class="g">✓</span> Criado routes/pix.ts
+<span class="g">✓</span> Criado services/qrcode.ts
+<span class="m">●</span> Preciso rodar a migração no banco local.
+<span class="box">Permitir <span class="y">npm run db:migrate</span>?
+  <span class="g">sim</span>   <span class="r">não</span>   sempre neste projeto</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="note">Ilustração do app com projetos de exemplo.</p>
+  </div>
+</section>
+
+<section class="band hive" id="colmeia">
+  <div class="wrap">
+    <div class="hivegrid">
+      <div>
+        <div class="comb" aria-label="Colmeia com doze agentes em quatro estados"><div class="cell work"><svg><use href="#b-work"/></svg><span class="lbl">loja-online</span></div><div class="cell need"><svg><use href="#b-need"/></svg><span class="lbl">pagamentos</span></div><div class="cell drip"><svg><use href="#b-done"/></svg><span class="lbl">clínica</span></div><div class="cell work"><svg><use href="#b-work"/></svg><span class="lbl">checkout</span></div><div class="cell"><svg><use href="#b-idle"/></svg><span class="lbl">portfolio</span></div><div class="cell work"><svg><use href="#b-work"/></svg><span class="lbl">testes</span></div><div class="cell drip"><svg><use href="#b-done"/></svg><span class="lbl">deploy</span></div><div class="cell work"><svg><use href="#b-work"/></svg><span class="lbl">api</span></div><div class="cell"><svg><use href="#b-idle"/></svg><span class="lbl">docs</span></div><div class="cell need"><svg><use href="#b-need"/></svg><span class="lbl">banco</span></div><div class="cell work"><svg><use href="#b-work"/></svg><span class="lbl">landing</span></div><div class="cell drip"><svg><use href="#b-done"/></svg><span class="lbl">e-mail</span></div></div>
+      </div>
+      <div>
+        <h2>A Colmeia.<br>Cada agente é uma abelha.</h2>
+        <p class="lead" style="margin-top:18px">Com dez agentes rodando, ninguém lê dez terminais. Na Colmeia você bate o olho e sabe quem está trabalhando, quem terminou e quem está esperando por você. Clique na abelha e vá direto pro terminal dela.</p>
+        <div class="legend" style="margin-top:32px">
+          <div class="leg"><svg><use href="#b-work"/></svg><div><b>Voando</b><span>Trabalhando na tarefa.</span></div></div>
+          <div class="leg"><svg><use href="#b-need"/></svg><div><b>Vermelha</b><span>Precisa de você: uma pergunta ou uma permissão.</span></div></div>
+          <div class="leg"><svg><use href="#b-done"/></svg><div><b>Com mel</b><span>Terminou. Vá ver o resultado.</span></div></div>
+          <div class="leg"><svg><use href="#b-idle"/></svg><div><b>Dormindo</b><span>Parado, esperando a próxima tarefa.</span></div></div>
+        </div>
+        <p class="keys">Abra com <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd> ou pelo hexágono na lista de agentes.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="abrir-projeto">
+  <div class="wrap open">
+    <div>
+      <h2>Abrir projeto.<br>Da pasta ao agente em um clique.</h2>
+      <p class="lead" style="margin-top:18px">Escolha a pasta no seletor do Windows e ela abre como um espaço novo, já com o Claude Code rodando dentro. Sem abrir terminal, sem digitar caminho.</p>
+      <ol class="steps">
+        <li><i>1</i><div><b>Escolha a pasta</b><br><span>Pelo seletor do Windows, ou um dos projetos recentes.</span></div></li>
+        <li><i>2</i><div><b>Escolha o agente</b><br><span>Claude Code, outro agente que você tenha instalado, ou só um terminal.</span></div></li>
+        <li><i>3</i><div><b>Pronto</b><br><span>Se o projeto já estiver aberto, o Bees leva você pro espaço dele em vez de abrir outro.</span></div></li>
+      </ol>
+      <p class="keys">Atalho <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>, ou o botão de pasta ao lado de “Novo espaço”.</p>
+    </div>
+    <div class="dlg" role="img" aria-label="Janela Abrir projeto com projetos recentes">
+      <div class="top"><b>Abrir projeto</b><kbd>Ctrl+Shift+A</kbd></div>
+      <div class="pick"><svg><use href="#folder"/></svg><div>Escolher pasta…<small>Abre o seletor de pastas do Windows</small></div></div>
+      <p class="rec">Recentes</p>
+      <div class="row"><kbd>1</kbd><div><div class="t">loja-online</div><div class="p">C:\Projetos\loja-online</div></div><span class="tg">aberto</span></div>
+      <div class="row"><kbd>2</kbd><div><div class="t">app-clinica</div><div class="p">C:\Projetos\app-clinica</div></div><span class="tg">ontem</span></div>
+      <div class="row"><kbd>3</kbd><div><div class="t">api-pagamentos</div><div class="p">D:\Dev\api-pagamentos</div></div><span class="tg">3 dias</span></div>
+      <p class="rec">Abrir com</p>
+      <div class="with"><span class="on">Claude Code</span><span>Codex</span><span>Terminal</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band soft" id="recursos">
+  <div class="wrap">
+    <div class="head">
+      <h2>Feito pra quem roda vários agentes ao mesmo tempo.</h2>
+      <p class="lead">Tudo o que já faz do Herdr um ótimo lugar pra agentes continua aqui. O Bees soma a Colmeia, o Abrir projeto e um visual próprio.</p>
+    </div>
+    <div class="feats">
+      <div class="feat"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 4v16M3 9h6" stroke="currentColor" stroke-width="1.8"/></svg><h3>Espaços e abas</h3><p>Um espaço por projeto, com cor e nome. Dentro dele, abas e terminais divididos do jeito que você quiser.</p></div>
+      <div class="feat"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v5l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><h3>Status de cada agente</h3><p>Trabalhando, pronto ou esperando você, com o tempo de cada um. O aviso chega antes de você perguntar.</p></div>
+      <div class="feat"><svg viewBox="0 0 24 24"><path d="M5 6h14v9H5z M9 19h6M12 15v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 10.5l2 1.5-2 1.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>Terminais que continuam</h3><p>Feche a janela e os agentes seguem rodando. Abra de novo e está tudo onde você deixou.</p></div>
+      <div class="feat"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>Mods em JavaScript</h3><p>Painéis, botões e atalhos novos sem recompilar nada. A Colmeia e o Abrir projeto são mods.</p></div>
+    </div>
+    <p class="from">Já usa o Herdr? Na primeira vez o Bees copia suas configurações, atalhos e mods, e deixa a pasta do Herdr como está.</p>
+  </div>
+</section>
+
+<section class="band" id="open-source">
+  <div class="wrap os">
+    <div>
+      <h2>Open source.<br>E com crédito a quem fez a base.</h2>
+      <div class="facts">
+        <div><b>Apache 2.0</b><span>Mesma licença do Herdr</span></div>
+        <div><b>Grátis</b><span>Sem conta, sem plano</span></div>
+        <div><b>Código aberto</b><span>Tudo no GitHub</span></div>
+        <div><b>Mods</b><span>Use a Colmeia no seu Herdr</span></div>
+      </div>
+    </div>
+    <div class="credit">
+      <p style="color:var(--ink);font-size:20px;font-weight:600">O Bees é baseado no <a href="https://herdr.dev">Herdr</a>.</p>
+      <p>O app, o herdr-core e o sistema de mods foram criados por Can Celik e pelos colaboradores do <a href="https://github.com/herdrdev/herdr-app">Herdr</a>. O Bees é um fork: mantém esse trabalho e acrescenta a Colmeia, o Abrir projeto e a identidade própria.</p>
+      <p>O Bees não é afiliado ao Herdr nem endossado por ele. As mudanças estão listadas no <a href="https://github.com/hugomarquezine/bees/blob/master/FORK-CHANGES.md">FORK-CHANGES</a>, e a licença no <a href="https://github.com/hugomarquezine/bees/blob/master/LICENSE">LICENSE</a>.</p>
+      <p>Quer contribuir? Abra uma issue ou um pull request no <a href="https://github.com/hugomarquezine/bees">repositório do Bees</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band dl" id="baixar">
+  <div class="wrap dlbox">
+    <svg role="img" aria-label="Ícone do Bees"><use href="#ico"/></svg>
+    <div>
+      <h2>Baixe o Bees.</h2>
+      <p class="lead" style="margin-top:14px">Para Windows 10 e 11, 64 bits. Grátis.</p>
+      <div class="ctas"><a class="btn dark" href="https://github.com/hugomarquezine/bees/releases/download/v0.1.0/Bees-windows-x64.zip"><svg><use href="#win"/></svg>Baixar para Windows</a></div>
+      <p class="meta">Versão 0.1.0, prévia. Um .zip com o bees.exe e o instalador.</p>
+    </div>
+    <div>
+      <ol class="steps" style="margin-top:0">
+        <li><i>1</i><div><b>Extraia o .zip</b><br><span>Em qualquer pasta.</span></div></li>
+        <li><i>2</i><div><b>Rode o instalar-bees.ps1</b><br><span>Botão direito, “Executar com o PowerShell”. Ele cria o atalho Bees no menu Iniciar. Não precisa de administrador.</span></div></li>
+        <li><i>3</i><div><b>Abra o Bees</b><br><span>Se faltar o motor de terminais (herdr-core), o próprio Bees oferece instalar.</span></div></li>
+      </ol>
+      <p class="warn"><b>O Windows pode avisar.</b> O Bees ainda não tem assinatura digital, então o SmartScreen pode mostrar “O Windows protegeu o computador”. Clique em “Mais informações” e depois em “Executar assim mesmo”.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top"><svg><use href="#ico"/></svg>Bees</a>
+    <span>Baseado no <a href="https://herdr.dev">Herdr</a>. Apache 2.0.</span>
+    <nav aria-label="Links">
+      <a href="https://github.com/hugomarquezine/bees">GitHub</a>
+      <a href="https://github.com/hugomarquezine/bees/releases">Versões</a>
+      <a href="https://github.com/hugomarquezine/bees/issues">Reportar um problema</a>
+      <a href="https://github.com/hugomarquezine">Feito por @hugomarquezine</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
