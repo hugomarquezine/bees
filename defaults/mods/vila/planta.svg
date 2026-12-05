@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="90" height="120" viewBox="0 0 90 120">
+  <!-- Bees fork: office plant. -->
+  <path d="M45 72 Q20 60 14 30 Q36 40 45 66 Z" fill="#3DAA6E" stroke="#121111" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M45 72 Q70 58 78 26 Q54 38 45 66 Z" fill="#2E9460" stroke="#121111" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M45 74 Q40 40 47 8 Q58 40 47 74 Z" fill="#4CC27F" stroke="#121111" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M26 74 H64 L59 114 Q58 117 55 117 H35 Q32 117 31 114 Z" fill="#E7834A" stroke="#121111" stroke-width="3.5" stroke-linejoin="round"/>
+  <rect x="22" y="70" width="46" height="10" rx="3" fill="#F29A62" stroke="#121111" stroke-width="3.5"/>
+</svg>

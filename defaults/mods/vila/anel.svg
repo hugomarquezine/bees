@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
-  <!-- Bees fork: dashed ring that turns around a working bee. Tinted by the mod. -->
-  <circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="14 10" stroke-linecap="round"/>
-  <circle cx="60" cy="4" r="4.5" fill="currentColor"/>
-</svg>

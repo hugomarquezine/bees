@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="120" height="44" viewBox="0 0 120 44">
-  <!-- Bees fork: landing pad outline. Tinted by the mod. -->
-  <path d="M30 3 L90 3 L116.5 22 L90 41 L30 41 L3.5 22 Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M38 12 L82 12 L97 22 L82 32 L38 32 L23 22 Z" fill="none" stroke="currentColor" stroke-opacity="0.45" stroke-width="2" stroke-linejoin="round"/>
-</svg>
