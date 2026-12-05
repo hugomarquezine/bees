@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Colmeia do Bees</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a prévia fiel do mod, sem moldura de site, para aprovar o visual.
+IDEA: o próprio diálogo do Bees, rodando o mesmo main.js do mod num navegador.
+PICTURE: as abelhas orb voando num cenário com profundidade, cada uma com o seu posto.
+COLOUR and TYPE: as cores de cada cenário do mod; Inter, perto da fonte do app.
+LAYOUT: barra fina de aviso em cima, o diálogo ocupa o resto da tela.
+*/
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#050403;font:13px/1.3 Inter,system-ui,sans-serif;overflow:hidden}
+.note{height:34px;display:flex;align-items:center;justify-content:center;color:#b9ad97;font-size:12px;background:#0d0a06;border-bottom:1px solid #2a2114;padding:0 12px;text-align:center}
+.note b{color:#FFDB22;margin-right:6px}
+#wrap{position:absolute;top:34px;left:0;right:0;bottom:0;padding:clamp(6px,2vw,22px)}
+#app{position:relative;width:100%;height:100%;border-radius:12px;overflow:hidden;box-shadow:0 20px 60px #000a}
+#err{position:absolute;left:12px;bottom:12px;right:12px;color:#ff8a8a;font:12px monospace;white-space:pre-wrap;z-index:9}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"gpui-kit":"./shim/gpui-kit.js","gpui-base":"./shim/gpui-base.js","herdr":"./shim/herdr.js"}}</script>
+</head>
+<body>
+<div class="note"><span><b>Prévia</b>roda o mesmo código do mod, com agentes de demonstração. No Bees ele abre com os seus agentes de verdade.</span></div>
+<div id="wrap"><div id="app"></div><div id="err"></div></div>
+<script type="module">
+import Colmeia from "./mods/vila/main.js";
+import { live } from "gpui-kit";
+const host = document.getElementById("app");
+const err = document.getElementById("err");
+const cx = {
+  focus_handle: () => ({ focus() {} }),
+  timer: { every(ms, f) { setInterval(() => f(cx), ms); } },
+  notify() { queue(); },
+  stop_propagation() {},
+};
+let queued = false;
+function queue() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; draw(); }); }
+function draw() {
+  try {
+    live.loops.length = 0; live.frames.length = 0;
+    host.replaceChildren(view.render(cx).build(cx));
+  } catch (e) { err.textContent = String(e && e.stack || e); }
+}
+const view = new Colmeia();
+view.init({}, cx);
+view.demo = true;
+document.addEventListener("keydown", (e) => {
+  if (!cx.keyHandler) return;
+  cx.keyHandler({ key: e.key === "Escape" ? "escape" : e.key, modifiers: { control: e.ctrlKey, platform: e.metaKey, alt: e.altKey } });
+});
+draw();
+</script>
+</body>
+</html>

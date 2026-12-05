@@ -1,4 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="170" height="96" viewBox="0 0 170 96">
-  <!-- Bees fork: monitor and keyboard, tinted with the scene's device color. -->
-  <rect x="8" y="5" width="58" height="41" rx="6" fill="currentColor"/><rect x="32" y="45" width="10" height="9" fill="currentColor"/><ellipse cx="37" cy="54" rx="15" ry="3.5" fill="currentColor"/><path d="M90 53 L94 47 L136 47 L140 53 Z" fill="currentColor"/>
-</svg>
