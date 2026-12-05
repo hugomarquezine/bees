@@ -132,6 +132,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
+          # Keep the release as it was published (pre-release or not).
+          PRE: ${{ github.event.release.prerelease }}
         run: |
           gh release upload "$TAG" Bees-windows-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Bees $TAG" --notes-file scripts/bees/release-notes.md
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Bees $TAG" --notes-file scripts/bees/release-notes.md --prerelease="$PRE"
