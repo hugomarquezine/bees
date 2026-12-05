@@ -32,6 +32,7 @@ pub const DEFAULTS: &str = include_str!("../defaults/keys.json");
 #[cfg(target_os = "macos")]
 pub const DEFAULTS: &str = include_str!("../defaults/keys.macos.json");
 
+// Changed in the Bees fork of Herdr (2026-12): adds the v0.1.20 originals below.
 // Exact originals from release tags, deduplicated across v0.1.4–v0.1.15.
 // Keep these when defaults change: only untouched shipped files may migrate.
 #[cfg(any(not(target_os = "macos"), test))]
@@ -39,12 +40,15 @@ const SHIPPED_KEYS: &[&str] = &[
     include_str!("keys/shipped/v0.1.4-keys.json"),
     include_str!("keys/shipped/v0.1.5-keys.json"),
     include_str!("keys/shipped/v0.1.12-keys.json"),
+    // Bees fork: the last upstream defaults, so untouched copies get the fork's new key.
+    include_str!("keys/shipped/v0.1.20-keys.json"),
 ];
 #[cfg(any(target_os = "macos", test))]
 const SHIPPED_MACOS_KEYS: &[&str] = &[
     include_str!("keys/shipped/v0.1.4-keys.macos.json"),
     include_str!("keys/shipped/v0.1.5-keys.macos.json"),
     include_str!("keys/shipped/v0.1.15-keys.macos.json"),
+    include_str!("keys/shipped/v0.1.20-keys.macos.json"),
 ];
 
 #[derive(serde::Deserialize)]

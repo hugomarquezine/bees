@@ -1,0 +1,10 @@
+Bees
+Copyright 2026 the Bees contributors
+
+This product is a fork of Herdr (https://github.com/herdrdev/herdr-app),
+developed by Can Celik and the Herdr contributors, licensed under the
+Apache License, Version 2.0. "Herdr" is the name of the original project;
+Bees is not affiliated with or endorsed by it.
+
+Third-party components bundled with Herdr keep their own notices: see
+THIRD-PARTY-NOTICES and the licenses/ folder.

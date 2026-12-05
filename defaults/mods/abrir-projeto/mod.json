@@ -1,0 +1,7 @@
+{
+  "place": "none",
+  "overlay": { "kind": "dialog", "width": 440, "height": 420 },
+  "palette": [
+    { "title": "Abrir projeto…", "command": "mod.open", "args": { "name": "abrir-projeto" }, "words": "open project folder pasta projeto space claude" }
+  ]
+}

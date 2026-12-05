@@ -1,3 +1,21 @@
+# Bees
+
+**Bees is an open-source fork of [Herdr](https://github.com/herdrdev/herdr-app)**, the desktop app for terminals and coding agents made by Can Celik ([@ogulcancelik](https://github.com/ogulcancelik)) and the Herdr contributors. All the hard work (the app, [herdr-core](https://github.com/herdrdev/herdr-core), the mod system) is theirs. If you just want a great app for running agents, use [Herdr](https://herdr.dev).
+
+Bees is not affiliated with or endorsed by Herdr. It is distributed under the same [Apache License 2.0](LICENSE); see [NOTICE](NOTICE) and [FORK-CHANGES.md](FORK-CHANGES.md) for what changed.
+
+> **PT-BR:** Bees é um fork open source do [Herdr](https://github.com/herdrdev/herdr-app). O crédito do app é do Herdr; aqui ficam as mudanças do Bees, listadas em [FORK-CHANGES.md](FORK-CHANGES.md).
+
+## What Bees adds
+
+- **Abrir projeto (open project):** pick a folder in the system's folder picker and it opens as a new space with Claude Code (or another installed agent, or a plain terminal) already running there. Recent projects open with one click or a number key. If a space for that folder is already open, it goes there instead of opening a copy. Open it from the folder button beside "New space" in the sidebar, the + menu, the command palette ("Abrir projeto…") or `Ctrl+Shift+A` (`Cmd+Shift+A` on macOS).
+
+Want only this feature on a stock Herdr? Copy `defaults/mods/abrir-projeto` to `~/.config/herdr-app/mods/abrir-projeto`: it is a plain Herdr mod.
+
+---
+
+*The rest of this file is Herdr's own README, kept as it was upstream.*
+
 # Herdr
 
 Herdr is a desktop app for terminals and coding agents. Keep work in spaces, see which agents need you, and leave terminals running when you close the window.
