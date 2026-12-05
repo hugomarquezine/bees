@@ -138,6 +138,8 @@ pub fn started(first_install: bool) {
     std::thread::spawn(|| fetch_media(&all()));
 }
 
+// Bees fork: Herdr's notes feed isn't fetched for Bees releases.
+#[allow(dead_code)]
 pub fn cache(text: &str) {
     let notes = parse(text);
     if notes.is_empty() { return; }
@@ -148,6 +150,7 @@ pub fn cache(text: &str) {
     }
 }
 
+#[allow(dead_code)]
 pub fn has(version: &str) -> bool {
     all().iter().any(|note| note.version == version)
 }

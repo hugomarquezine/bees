@@ -57,6 +57,10 @@ jobs:
       - name: Windows build dependencies
         run: echo "LIBCLANG_PATH=C:\\Program Files\\LLVM\\bin" >> "$GITHUB_ENV"
       - name: Build (release)
+        env:
+          # A published release builds as its tag's version, and that build
+          # updates itself from later releases. Other builds never update.
+          BEES_VERSION: ${{ github.event_name == 'release' && github.event.release.tag_name || '' }}
         run: cargo build --release --locked -p herdr-app
       - name: Pack Bees
         run: |
@@ -65,6 +69,11 @@ jobs:
           cp assets/icons/herdr-ui-icon-clean.svg dist/Bees/bees.svg
           cp LICENSE NOTICE THIRD-PARTY-NOTICES dist/Bees/
           cp scripts/bees/instalar-bees.ps1 scripts/bees/LEIA-ME.txt dist/Bees/
+          # What the app's updater installs: a bees folder with bees.exe and bees.svg.
+          mkdir -p dist/update/bees
+          cp dist/Bees/bees.exe dist/Bees/bees.svg dist/Bees/LICENSE dist/Bees/NOTICE dist/Bees/THIRD-PARTY-NOTICES dist/update/bees/
+          tar -czf dist/Bees/bees-windows-x86_64.tar.gz -C dist/update bees
+          timeout 60 dist/Bees/bees.exe --version || true
           ls -la dist/Bees
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -126,8 +135,16 @@ jobs:
         with:
           name: Bees-windows-x64
           path: Bees
-      - name: Zip
-        run: zip -r Bees-windows-x64.zip Bees
+      - name: Zip and write the update manifest
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          mv Bees/bees-windows-x86_64.tar.gz .
+          zip -r Bees-windows-x64.zip Bees
+          sha=$(sha256sum bees-windows-x86_64.tar.gz | cut -d' ' -f1)
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/bees-windows-x86_64.tar.gz"
+          printf '{"version":"%s","targets":{"windows-x86_64":{"url":"%s","sha256":"%s"}}}\n' "${TAG#v}" "$url" "$sha" > latest.json
+          cat latest.json
       - name: Attach the zip and notes to the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -135,5 +152,5 @@ jobs:
           # Keep the release as it was published (pre-release or not).
           PRE: ${{ github.event.release.prerelease }}
         run: |
-          gh release upload "$TAG" Bees-windows-x64.zip --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" Bees-windows-x64.zip bees-windows-x86_64.tar.gz latest.json --clobber --repo "$GITHUB_REPOSITORY"
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Bees $TAG" --notes-file scripts/bees/release-notes.md --prerelease="$PRE"
