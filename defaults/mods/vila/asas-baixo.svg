@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="96" viewBox="0 0 120 96">
+  <!-- Bees fork: bee wings, swept back (flutter frame B, also folded at rest). Same box as abelha.svg. -->
+  <g fill="#FEFEFE" stroke="#121111" stroke-width="4" stroke-linejoin="round">
+    <path d="M60 40 C72 30 92 30 104 36 C112 41 102 48 88 48 C76 48 66 46 60 40 Z"/>
+    <path d="M50 37 C56 22 74 16 90 20 C100 23 94 34 80 38 C70 41 58 41 50 37 Z"/>
+  </g>
+</svg>

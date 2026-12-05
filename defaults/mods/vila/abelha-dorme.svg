@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="96" viewBox="0 0 120 96">
+  <!-- Bees fork: sleeping agent bee (eye closed), side view, in the style of the Bees icon. Body only; wings are separate files. -->
+  <defs><clipPath id="abd"><ellipse cx="78" cy="56" rx="31" ry="23" transform="rotate(18 78 56)"/></clipPath></defs>
+  <g fill="none" stroke="#121111" stroke-width="4.5" stroke-linecap="round">
+    <path d="M25 34 C21 21 13 15 6 15"/>
+    <path d="M33 31 C33 18 27 10 20 6"/>
+    <path d="M46 64 C45 72 41 76 36 78"/>
+    <path d="M56 66 C57 74 54 79 50 82"/>
+    <path d="M66 68 C68 75 67 80 64 84"/>
+  </g>
+  <path d="M103 63 L118 74 L100 72 Z" fill="#121111"/>
+  <ellipse cx="78" cy="56" rx="31" ry="23" transform="rotate(18 78 56)" fill="#121111"/>
+  <g clip-path="url(#abd)" fill="#FFDB22">
+    <rect x="67" y="10" width="9" height="96" transform="rotate(18 78 56)"/>
+    <rect x="85" y="10" width="9" height="96" transform="rotate(18 78 56)"/>
+  </g>
+  <circle cx="51" cy="50" r="18" fill="#121111"/>
+  <circle cx="30" cy="50" r="19" fill="#121111"/>
+  
+  
+  
+  <path d="M19 46 Q27 53 35 46" fill="none" stroke="#FEFEFE" stroke-width="3.6" stroke-linecap="round"/>
+  <ellipse cx="13.5" cy="59" rx="2.1" ry="3.4" fill="#FEFEFE" transform="rotate(-20 13.5 59)"/>
+  <ellipse cx="19" cy="64.5" rx="2.1" ry="3.4" fill="#FEFEFE" transform="rotate(-40 19 64.5)"/>
+</svg>

@@ -11,7 +11,7 @@ Every file below was changed or added by the Bees fork (Apache-2.0, section 4b).
 | `defaults/keys.json`, `defaults/keys.macos.json` | `Ctrl+Shift+A` / `Cmd+Shift+A` opens Abrir projeto. |
 | `src/keys/shipped/v0.1.20-keys*.json` (new), `src/keys.rs` | The last upstream key files, so untouched installs receive the new key. |
 | `README.md`, `NOTICE` (new), `FORK-CHANGES.md` (new) | Fork credit and change list. |
-| `defaults/mods/vila/` (new) | Colmeia: agents as bees in honeycomb cells, by status; click to focus. |
+| `defaults/mods/vila/` (new) | Colmeia: live agents room. Each agent is a bee in the Bees icon style on its own pad, grouped by space, animated by status, with a scoreboard, a bubble with time and task, 4 scenes (Colmeia, Noite, Neon, Jardim) and a demo mode; click to focus. |
 | `defaults/mods/workspace-chrome/hexagon.svg` (new) | Icon for the Colmeia button. |
 | `defaults/mods/sheet-side/main.js`, `defaults/mods/new-menu/main.js`, `defaults/keys*.json` | Colmeia button in the agents header, + menu row, `Ctrl+Shift+H` / `Cmd+Shift+H`. |
 | `src/mods.rs`, `src/main.rs` | Home is `~/.config/bees` (`BEES_HOME`, `HERDR_APP_HOME` still honored); first start copies `~/.config/herdr-app` there. |
