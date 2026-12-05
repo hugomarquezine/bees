@@ -45,7 +45,7 @@ mod wsl;
 use gpui::*;
 
 const HELP: &str = "\
-herdr-app: the Herdr desktop app. With no arguments it opens the window.
+herdr-app (Bees): the Bees desktop app, a fork of Herdr. With no arguments it opens the window.
 
 Usage:
   herdr-app                        open the window
@@ -63,7 +63,7 @@ The terminals run in herdr-core (`hc`), which keeps them alive when the
 window closes. `hc --help`: start, read, wait on and talk to terminals and
 agents. The app shows them and arranges them in spaces and tabs.
 
-Home: ~/.config/herdr-app (HERDR_APP_HOME picks another).
+Home: ~/.config/bees (BEES_HOME picks another; a Herdr home is copied on first start).
 ";
 
 /// The folder tests put their scratch data in: `HERDR_TEST_TMPDIR` if set, else /var/tmp.
@@ -152,6 +152,8 @@ fn main() {
         }
     }
 
+    // Bees fork: bring an existing Herdr home along on the first start.
+    mods::migrate_from_herdr();
     #[cfg(target_os = "macos")]
     core_bin::fill_path();
     tracing_subscriber::fmt()
@@ -265,7 +267,7 @@ pub fn open_main(core: std::sync::Arc<hc::Core>, requests: async_channel::Receiv
                 // macOS: always see-through, so a layout can draw its own title bar
                 // live; the app drags the window (window/titlebar.rs).
                 titlebar: Some(TitlebarOptions {
-                    title: Some("Herdr".into()),
+                    title: Some("Bees".into()),
                     // Windows: hidden for good (it can't change live); the app draws it.
                     appears_transparent: cfg!(any(target_os = "macos", windows)),
                     traffic_light_position: cfg!(target_os = "macos").then(|| point(px(12.0), px(7.0))),
@@ -280,6 +282,6 @@ pub fn open_main(core: std::sync::Arc<hc::Core>, requests: async_channel::Receiv
                 ..Default::default()
             };
             cx.open_window(options, |window, cx| cx.new(|cx| window::AppWindow::new(core, requests, window, cx)))
-                .expect("cannot open the Herdr window");
+                .expect("cannot open the Bees window");
             cx.activate(true);
 }

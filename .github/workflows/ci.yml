@@ -4,11 +4,9 @@
 # caches can't evict the ones everybody restores. setup-zig caches separately.
 name: ci
 
+# Bees fork: upstream's workflow, run only by hand (bees-windows.yml builds the app).
 on:
-  push:
-    branches: [master]
-  # No paths-ignore here: CI is required to merge, so every PR needs it.
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

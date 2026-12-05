@@ -8,9 +8,15 @@ Bees is not affiliated with or endorsed by Herdr. It is distributed under the sa
 
 ## What Bees adds
 
+- **Bees name and icon:** the app, its window, menus and screens say Bees, with a provisional bee icon (placeholder art until the final identity). Its home is `~/.config/bees` (`BEES_HOME` picks another). On the first start Bees copies an existing Herdr home (`~/.config/herdr-app`) there, so your settings, keys, layouts and mods come along; Herdr's own folder is left as it was.
+- **Colmeia (agent village):** every agent shows as a bee in a honeycomb cell, grouped by space. A working agent's bee flies, one that needs you blinks red, a finished one carries a drop of honey, an idle one sleeps. Click a bee to go to its terminal. Open it from the hexagon button in the sidebar's agents header, the + menu, the command palette ("Colmeia") or `Ctrl+Shift+H` (`Cmd+Shift+H` on macOS).
 - **Abrir projeto (open project):** pick a folder in the system's folder picker and it opens as a new space with Claude Code (or another installed agent, or a plain terminal) already running there. Recent projects open with one click or a number key. If a space for that folder is already open, it goes there instead of opening a copy. Open it from the folder button beside "New space" in the sidebar, the + menu, the command palette ("Abrir projeto…") or `Ctrl+Shift+A` (`Cmd+Shift+A` on macOS).
 
-Want only this feature on a stock Herdr? Copy `defaults/mods/abrir-projeto` to `~/.config/herdr-app/mods/abrir-projeto`: it is a plain Herdr mod.
+Want only the Colmeia or Abrir projeto on a stock Herdr? Copy `defaults/mods/vila` (plus `defaults/mods/workspace-chrome/hexagon.svg`) or `defaults/mods/abrir-projeto` to `~/.config/herdr-app/mods/`: they are plain Herdr mods.
+
+## Get Bees for Windows
+
+No Rust or build tools needed: GitHub builds it. Open the repository's **Actions** tab, pick the latest green **bees windows** run, and download **Bees-windows-x64** under Artifacts. Unzip it and run `instalar-bees.ps1` (or just `bees.exe`). Bees uses the same herdr-core (`hc`) as Herdr to run your terminals.
 
 ---
 

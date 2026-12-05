@@ -61,11 +61,69 @@ pub fn note_fonts(cx: &gpui::App) {
     *FONTS.lock().unwrap() = names;
 }
 
-/// The app's home: `$HERDR_APP_HOME` (tests, experiments), else
-/// `$XDG_CONFIG_HOME/herdr-app`, else `~/.config/herdr-app`, on every OS.
+/// The app's home: `$BEES_HOME`, else `$HERDR_APP_HOME` (tests, experiments),
+/// else `$XDG_CONFIG_HOME/bees`, else `~/.config/bees`, on every OS.
+/// (Bees fork: upstream Herdr uses `herdr-app`; see `migrate_from_herdr`.)
 pub fn app_dir() -> PathBuf {
     let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
-    env("HERDR_APP_HOME").unwrap_or_else(|| env("XDG_CONFIG_HOME").unwrap_or_else(|| os_home().join(".config")).join("herdr-app"))
+    env("BEES_HOME").or_else(|| env("HERDR_APP_HOME")).unwrap_or_else(|| config_root().join("bees"))
+}
+
+fn config_root() -> PathBuf {
+    std::env::var_os("XDG_CONFIG_HOME").filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(|| os_home().join(".config"))
+}
+
+/// Bees fork: on the first start, copies an existing Herdr home
+/// (`~/.config/herdr-app`) to `~/.config/bees`, so settings, keys, layouts
+/// and mods come along. Herdr's own folder is left as it was. Skipped when a
+/// home is chosen with `$BEES_HOME` or `$HERDR_APP_HOME`, or when the Bees
+/// home already exists.
+pub fn migrate_from_herdr() {
+    let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty());
+    if env("BEES_HOME").is_some() || env("HERDR_APP_HOME").is_some() {
+        return;
+    }
+    let root = config_root();
+    let (from, to) = (root.join("herdr-app"), root.join("bees"));
+    if to.exists() || !from.is_dir() {
+        return;
+    }
+    let staging = root.join(format!(".bees-migrating-{}", std::process::id()));
+    let result = copy_home(&from, &staging).and_then(|()| std::fs::rename(&staging, &to));
+    if let Err(e) = result {
+        let _ = std::fs::remove_dir_all(&staging);
+        eprintln!("bees: cannot copy {} to {}: {e}", from.display(), to.display());
+    }
+}
+
+fn copy_home(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let lossy = name.to_string_lossy();
+        // Live files of a running Herdr stay behind.
+        if lossy.ends_with(".sock") || lossy.ends_with(".lock") {
+            continue;
+        }
+        let kind = entry.file_type()?;
+        let target = to.join(&name);
+        if kind.is_dir() {
+            copy_home(&entry.path(), &target)?;
+        } else if kind.is_file() {
+            std::fs::copy(entry.path(), &target)?;
+        } else if kind.is_symlink() {
+            // A linked file or folder (dotfiles): copy what it points to.
+            match std::fs::metadata(entry.path()) {
+                Ok(m) if m.is_dir() => copy_home(&entry.path(), &target)?,
+                Ok(m) if m.is_file() => {
+                    std::fs::copy(entry.path(), &target)?;
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(())
 }
 
 pub fn mods_dir() -> PathBuf {

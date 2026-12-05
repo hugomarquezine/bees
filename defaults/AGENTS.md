@@ -1,15 +1,17 @@
-# Herdr app
+# Bees app
 
-<!-- Written by the Herdr app on every start. Edits here are overwritten. -->
+_Bees is a fork of the Herdr desktop app (Apache-2.0). The `herdr-app` command below is the same program; on Windows Bees installs it as `bees.exe`. Terminals still run in herdr-core (`hc`)._
+
+<!-- Written by the Bees app on every start. Edits here are overwritten. -->
 
 If `AGENTS.local.md` is in this folder, read it too: the person's own notes
-on their setup (what they changed and how they like it). Herdr never writes
+on their setup (what they changed and how they like it). Bees never writes
 or replaces it; put lasting notes about this machine's setup there.
 
-This folder is **the Herdr app's whole interface, as files**. The Herdr app
+This folder is **the Bees app's whole interface, as files**. The Bees app
 is a desktop app for terminals and coding agents, and it redraws itself from
 these files while it runs: change a layout, a key or a panel here and the
-window follows within a second. Shipped layouts and mods are Herdr's:
+window follows within a second. Shipped layouts and mods are Bees's:
 change settings for look, or clone before editing structure/code (see Layouts).
 When someone asks for something ("a sidebar
 of my PRs", "give ctrl+1 back to the shell", "make it warmer", "move the
@@ -24,7 +26,7 @@ from the same parts you have.
 - **herdr-core (`hc`)**, which runs every terminal and agent. They keep
   running when the window closes or updates. You can use `hc` yourself:
   start a terminal, read its screen, send it text, wait for an agent
-  (`hc --help`). The Herdr app is one client of it.
+  (`hc --help`). The Bees app is one client of it.
 
 `herdr-app` controls this app; `hc` controls herdr-core.
 
@@ -45,7 +47,7 @@ draws text; read or change other mods' code at run time.
 Mods use **gpui-kit** (its gpui-shell): JavaScript that describes **GPUI**
 elements, a native GPU UI (`div()`, flex, children,
 `.on_click`). There's no DOM: the script describes, Rust draws. Background:
-https://gpui-kit.com. The Herdr app carries its own copy with additions
+https://gpui-kit.com. The Bees app carries its own copy with additions
 (`frames`, `loop`), so **the type files here are the truth**:
 `gpui-kit.d.ts` for elements and `herdr.d.ts` for the app's data and
 commands. They're rewritten on every start to match this version.
@@ -71,7 +73,7 @@ and prints its absolute path (default: `herdr-shot.png` in your current
 folder). Use it when debugging mod UIs: inspect spacing, colors, terminal
 images, overlays, popups and floats. It captures the app, not the desktop,
 at the window’s physical pixel size, even when covered or minimized. No
-screen-recording permission is needed. Herdr must be running; before its
+screen-recording permission is needed. Bees must be running; before its
 first frame or during GPU recovery it reports an error instead of a PNG.
 `HERDR_APP_HOME` selects which running window to ask, as with `status`.
 
@@ -83,15 +85,15 @@ first frame or during GPU recovery it reports an error instead of a PNG.
 | `keys.json` | what every key does | live |
 | `settings.json` | the person: zoom, sounds, fonts, layout options, worktree directory | live |
 | `mods/<name>/` | panels: small JavaScript programs | live (hot reload) |
-| `AGENTS.local.md` | the person's notes on their setup, for agents | never written by Herdr |
+| `AGENTS.local.md` | the person's notes on their setup, for agents | never written by Bees |
 | `programs.json` | how programs show (name, icon, tile), on top of the built-in table | live |
-| `icons/` | the shipped program icons | written by Herdr (put your own elsewhere) |
-| `frame/` | the app's own screens (welcome, ...) | rewritten by Herdr on every start: don't edit, it won't stick |
-| `view.json` | this screen's selected space/tab/pane, zoom, settled tabs, recent spaces and seen attention | written by Herdr |
-| `shared.json`, `data/`, `seen.json`, `installed.json`, `window.json`, `windows.json` | mod state, bookkeeping, where the window was (size, maximized), mods' windows (spots, kept ones) | written by Herdr |
+| `icons/` | the shipped program icons | written by Bees (put your own elsewhere) |
+| `frame/` | the app's own screens (welcome, ...) | rewritten by Bees on every start: don't edit, it won't stick |
+| `view.json` | this screen's selected space/tab/pane, zoom, settled tabs, recent spaces and seen attention | written by Bees |
+| `shared.json`, `data/`, `seen.json`, `installed.json`, `window.json`, `windows.json` | mod state, bookkeeping, where the window was (size, maximized), mods' windows (spots, kept ones) | written by Bees |
 
 Shared state is saved atomically in the background, with the latest change winning.
-If `shared.json` is invalid, Herdr logs a warning and keeps it as
+If `shared.json` is invalid, Bees logs a warning and keeps it as
 `shared.json.corrupt-<time>` before starting empty.
 `herdr-app check` uses empty shared state in memory and leaves this file untouched.
 
@@ -109,9 +111,9 @@ In the expanded Spaces sidebar, drag a space to reorder it within its machine;
 the highlighted line shows where it will land.
 
 - A **space** is a place to work, on one machine: this one, or another
-  from `hc machine ls` (`spaces()[i].machine`). Herdr leaves out machines
+  from `hc machine ls` (`spaces()[i].machine`). Bees leaves out machines
   added with `--temp` (an agent's short-lived sandbox): no spaces, not in
-  `machines()`, and mods listing machines skip `temporary`. Names work as in Herdr:
+  `machines()`, and mods listing machines skip `temporary`. Names work as in Bees:
   a space nobody named is called after where its first terminal is now
   (its repo, else its folder, `~` at home) and follows it; once named
   (`space.rename`), the name stays; renaming to "" goes back.
@@ -123,7 +125,7 @@ the highlighted line shows where it will land.
   that machine's home. Explicit invalid folders still fail.
 - A **tab** is a piece of work in a space: its terminals and how they're
   split right and down. One nobody named is called by its place (1, 2,
-  ...), as in Herdr; `tab.rename` names it ("fix login"). A space
+  ...), as in Bees; `tab.rename` names it ("fix login"). A space
   has one or more; closing the last one closes the space (it stays in
   `recent`).
   The + menu opens agents in unnamed tabs. The tab bar follows the
@@ -137,13 +139,13 @@ the highlighted line shows where it will land.
   mod pane splits, zooms, closes and gets a header like any pane, keeps
   the keyboard when clicked, and is saved with its tab; its `props` tell
   it what to show (a file, a folder). Closing a terminal pane ends its
-  terminal, and a program exiting closes its pane, even if Herdr was closed.
+  terminal, and a program exiting closes its pane, even if Bees was closed.
   Terminal panes are kept by their machine's core (`keep: true`). A lost
   terminal (core crash, reboot, logout) gets a shell in its last folder,
   with the same address; its original command is never run again. Splits
   and mod panes stay. An exited or killed terminal is closed, not restarted.
   Focus, zoom, recent spaces, settled tabs and seen attention stay on this screen.
-- Every terminal is a core terminal. Herdr labels the ones it starts with
+- Every terminal is a core terminal. Bees labels the ones it starts with
   `herdr.space=<id>` and `herdr.tab=<id>`. **A terminal with those
   labels shows up there**, even one you start yourself:
   `hc run --keep --label herdr.space=<id> --label herdr.tab=<id> -- claude`.
@@ -153,9 +155,9 @@ the highlighted line shows where it will land.
   When a core change is needed, `terminal.keep` / `terminal.park` acknowledge
   with `pending: true`, then apply after the machine replies; failures show a toast.
   Normal quit waits for pending terminal changes and layout writes; remote waits are bounded.
-  An id Herdr doesn't know becomes a new space or tab (unnamed: Herdr's names).
-  Terminals without the labels (another app's) stay out of Herdr's
-  screens, and so do other machines' terminals, unless Herdr started them
+  An id Bees doesn't know becomes a new space or tab (unnamed: Bees's names).
+  Terminals without the labels (another app's) stay out of Bees's
+  screens, and so do other machines' terminals, unless Bees started them
   for a space on that machine.
 - **Agents** are terminals whose program reports a status (OSC 7501):
   `working`, `blocked`, `idle`, or `done` = finished while the user wasn't
@@ -175,7 +177,7 @@ the highlighted line shows where it will land.
   use `machine/address` for another machine. Names and non-live addresses aren't links.
 - **Agent navigation order** belongs to the mods. A mod displaying agents calls
   `setAgentOrder(list.map(a => a.address))` on render so `agent.next`,
-  `agent.prev` and `agent.select {index}` (1 = first) use that order. Herdr
+  `agent.prev` and `agent.select {index}` (1 = first) use that order. Bees
   keeps the last published order until the next call or app restart,
   skips agents that are gone, and appends unlisted agents in model order.
 
@@ -183,7 +185,7 @@ the highlighted line shows where it will land.
 
 Each file is one whole window. `layout.switch` (`ctrl-shift-l`) cycles
 through them, `layout.switch {name}` picks one; `shared("layout")` is the
-shown one's name. The default is `main` ("Herdr"). Its active tab joins
+shown one's name. The default is `main` ("Bees"). Its active tab joins
 the terminal surface, with Files and Changes beside the panes when open.
 `sheet-side` groups spaces by machine and shows agents and their helpers.
 `sheet-tabs` shows tabs, opens the new-tab menu and remembers the Files or
@@ -205,8 +207,8 @@ helper that needs you always shows. These choices are saved under
 groups remember their folds. The Idle section remembers whether it is
 open. Other agent groups fold for the current session.
 
-Herdr also ships `terminals` ("Terminals", with tabs in the title bar and
-a space picker) and `win98` ("Herdr 98", a desktop in the `win98` mod).
+Bees also ships `terminals` ("Terminals", with tabs in the title bar and
+a space picker) and `win98` ("Bees 98", a desktop in the `win98` mod).
 Add a layout by writing a new file. The Files panel supports Windows folder paths with spaces,
 parentheses and apostrophes, and preserves Unicode file and folder names
 (including Chinese). Directory links expand as folders; their contents load
@@ -219,10 +221,10 @@ shows through. It uses a 32 pt header without a line beneath it.
 Personal layouts can also use the shipped `spaces`, `agents`, `tabs`,
 `pane`, `workspace-chrome`, and `workspace-status` mods.
 
-**Herdr's own layouts and mods are read-only.** They are replaced whole
+**Bees's own layouts and mods are read-only.** They are replaced whole
 on every start. Use settings.json for look (fonts, sizes, theme, colors,
-sounds), where the layout leaves them unset. Herdr (main) has no look of
-its own, so your settings decide it; Herdr 98 and Terminals bring their own
+sounds), where the layout leaves them unset. Bees (main) has no look of
+its own, so your settings decide it; Bees 98 and Terminals bring their own
 look. The theme picker overrides any layout. To change a shipped layout's
 look beyond that, or its structure/code, clone it and edit the clone:
 
@@ -233,10 +235,10 @@ herdr-app do mod.clone '{"name":"files","as":"my-files"}'
 
 `layout.clone` (Duplicate layout in the palette) copies the layout, its
 clicks and its saved options, then switches to the clone. Without `as`,
-Herdr picks the next free name starting at `<name>-copy`. An explicit name
-must be free of both an existing layout and saved choices. If Herdr
+Bees picks the next free name starting at `<name>-copy`. An explicit name
+must be free of both an existing layout and saved choices. If Bees
 finds saved choices but cannot copy them, the duplicate starts at defaults
-and Herdr shows a notice. Automatic rescue copies also carry saved options.
+and Bees shows a notice. Automatic rescue copies also carry saved options.
 A cloned layout records `cloned_from: {name, version}` and keeps its mod
 references. Clones are yours and never updated.
 
@@ -247,7 +249,7 @@ paths and self-opening overlay names to the new name. Point your layout's
 
 If you edit a shipped file anyway, the next start moves it to
 `<name>-edited` (a mod folder or layout JSON; a number is added if taken),
-copies its layout clicks, restores Herdr's version and shows a toast.
+copies its layout clicks, restores Bees's version and shows a toast.
 No-longer-shipped things go if
 untouched, otherwise they stay.
 
@@ -341,7 +343,7 @@ Properties any node can have:
   handle Ctrl-clicks (Cmd-clicks on macOS) in terminals, in order. Clone a
   shipped layout before adding link handlers.
 - Root only: `"toast": "my-toast"` chooses the mod that shows notifications
-  (Herdr's own and every `notify()`), in place of the shipped `toast`; an
+  (Bees's own and every `notify()`), in place of the shipped `toast`; an
   unknown mod logs a warning and falls back to `toast`. It gets the same
   `props()`: `{title, body, level, icon, action, timeout, overlay}` (`timeout`
   is optional). A mod that hands them to the system instead
@@ -483,7 +485,7 @@ layout's look and a block can differ:
   writing hex when a layout should work light and dark.
 - `themes/<name>.json`: `{ "background", "foreground", "selection",
   "cursor"?, "ansi": [16 colors], "colors"?: {...} }`, all `#rrggbb`; panel
-  colors are derived from these, `colors` overrides them. Herdr ships
+  colors are derived from these, `colors` overrides them. Bees ships
   `atom-one-dark`. The original unedited Atom One Dark and Win98 theme files
   are upgraded to readable terminal colors; edited theme files are kept.
   A theme named like a layout (`themes/win98.json`) is
@@ -507,14 +509,14 @@ layout's look and a block can differ:
 - `font` / `font_size`: the terminals', the Files preview's and the Changes
   diff's (px at zoom 1); `ui_font`: the mods' (their text sizes are their own,
   in px, and follow zoom). Optional: without them a layout uses settings.json's,
-  else Herdr's (JetBrains Mono 14, Geist).
-  Herdr (main) leaves these unset; Terminals sets text size 15, and Herdr 98
+  else Bees's (JetBrains Mono 14, Geist).
+  Bees (main) leaves these unset; Terminals sets text size 15, and Bees 98
   brings its own fonts.
-  JetBrains Mono, Geist Mono and Geist ship with Herdr; any installed font
+  JetBrains Mono, Geist Mono and Geist ship with Bees; any installed font
   works (a terminal font the machine lacks falls back to JetBrains Mono).
   A layout brings its own fonts: `.ttf`/`.otf` files in a mod's `fonts/`
   folder (or the home's `fonts/`) load at start and on the next look change,
-  so a layout and its mod folder travel together (Herdr 98's do: its pixel
+  so a layout and its mod folder travel together (Bees 98's do: its pixel
   fonts are in `mods/win98/fonts/`).
 - `font_weight` (100..900): the terminals' text weight. Default 500
   (Medium); 400 is Regular, 300 Light, using the family's nearest face.
@@ -613,7 +615,7 @@ The tab block says how each pane of the shown tab is wrapped:
 A floating block sits over its node, `edge` (`top`, `right`, `bottom`,
 `left`) and `align` along it (`start`, `center`, `end`), 12 px in. It sizes
 to its content (render nothing to hide it). People drag it anywhere; on
-release it springs to the nearest edge and third, and Herdr saves the new
+release it springs to the nearest edge and third, and Bees saves the new
 spot. Clicks and hovers on it never reach what's underneath.
 
 `peek` (side edges only) makes it a drawer: only that many px next to the
@@ -622,7 +624,7 @@ moment after the pointer leaves. The mod draws one full layout and never
 changes it on hover (that's what keeps it smooth): put what should peek
 (status, icons) on the edge side of each row.
 
-Herdr draws the frame around a floating mod (theme background, border,
+Bees draws the frame around a floating mod (theme background, border,
 rounded corners, shadow; accent border while dragged), like a dialog's,
 with 5 px above and below. The mod draws only its content, no panel: on a
 side, rows can run edge to edge. It reads `placement()`:
@@ -670,7 +672,7 @@ folder on GitHub):
    `hc`) or reads files outside its own folder.
 2. Copy the layout file to `layouts/` and each mod folder to `mods/`. Leave
    the recipe and preview out. Never overwrite: if a name is taken (yours
-   or Herdr's), rename the new one: its file or folder, the `mod` names in
+   or Bees's), rename the new one: its file or folder, the `mod` names in
    the layout, and the mod's own `mods/<name>/` paths.
 3. Fit it to this setup only where its assumptions don't hold (a missing
    program, a name clash) or the person asks. If the files don't work on
@@ -780,7 +782,7 @@ The main ones:
   each space's `machine`, null here. Without folder, its terminals start in
   the focused terminal's folder when that terminal is on the same machine,
   else in that machine's home),
-  `space.close {id?, confirmed?}`, `space.rename {id?, name}` ("": Herdr's name again),
+  `space.close {id?, confirmed?}`, `space.rename {id?, name}` ("": Bees's name again),
   `space.move {id, index}`, `space.select {index | id}`, `space.next`, `space.prev`.
   With no `argv`, the target core chooses that machine's default shell (PowerShell 7 when available on Windows).
 - Tabs: `tab.new {name?, space?, folder?, argv?, task?, focus?}` (argv: an
@@ -825,7 +827,7 @@ The main ones:
   model pane; composition edits belong to the mod (edit its layout instead).
   Closing panes, tabs or spaces ends the terminals in them. Core ends dependent
   children and keeps children started with `--outlive-parent` running.
-  On cores older than 0.1.13, Herdr ends hidden children too, stopping at
+  On cores older than 0.1.13, Bees ends hidden children too, stopping at
   children with a pane or `herdr.space` label.
 - Terminals: `terminal.open {argv?, folder?, place?, name?}` (`folder` sets the
   starting directory for tabs and right/down splits, with or without `argv`),
@@ -848,8 +850,8 @@ The main ones:
   keyboard mode and typing connection),
   `terminal.right_click {to: "program" | "menu", terminal?}` (where right-clicks go
   when the program takes the mouse; kept as its label `herdr.right-click=program`;
-  Shift+right-click is always Herdr's menu),
-  `terminal.scroll {lines | pages | to: "top" | "bottom", terminal?}` (moves Herdr's view of the
+  Shift+right-click is always Bees's menu),
+  `terminal.scroll {lines | pages | to: "top" | "bottom", terminal?}` (moves Bees's view of the
   history, not the program: negative lines or pages go up, toward history; pages may be
   fractional, one page is the terminal's rows; on the alternate screen, such as vim or less,
   there is no history, so nothing moves),
@@ -870,7 +872,7 @@ The main ones:
   Selection endpoints are inclusive: start is the anchor, end is the moving end, even when reversed.
   Selection is null when absent or when no terminal view is attached.
   `terminal.pin {terminal, pinned}` (pins an agent to the top of the agent lists;
-  kept on the terminal as `herdr.pinned`, so every Herdr client shows it, and
+  kept on the terminal as `herdr.pinned`, so every Bees client shows it, and
   gone when the terminal ends; read it as `agents()` `pinned`). Copy, paste, paste-image and implicit
   right-click targeting follow keyboard focus, including peek and floating terminals;
   with no terminal holding keyboard focus, they use the focused pane or block.
@@ -913,7 +915,7 @@ The main ones:
 - Window: `window.minimize`, `window.maximize` (or back), `window.close`.
 - macOS: `app.quit`, `app.hide`, `app.hide_others`, `app.show_all`.
 
-When the user runs a command without a required name (a key, a click), Herdr
+When the user runs a command without a required name (a key, a click), Bees
 asks them. **You never get a dialog**: pass every required argument, or the
 command says what's missing.
 
@@ -947,16 +949,16 @@ What's about the user, never a look:
   (0.5 to 3; the zoom keys change it). Write sizes as designed at zoom 1.
 - `sounds`: `{ "enabled": true, "done": "<file>", "blocked": "<file>" }`.
   When an agent needs the person, or finishes while they aren't looking at
-  it, Herdr plays a sound and (unless they're looking) posts a toast that
+  it, Bees plays a sound and (unless they're looking) posts a toast that
   goes there when clicked. `done` / `blocked` replace the bundled MP3s
-  (path absolute or relative to `~/.config/herdr-app`). Changes apply live,
+  (path absolute or relative to `~/.config/bees`). Changes apply live,
   including the Play buttons in Settings > Alerts.
-- `core`: the herdr-core binary to use, when it isn't where Herdr looks
+- `core`: the herdr-core binary to use, when it isn't where Bees looks
   (PATH, the login shell's PATH, `~/.local/bin`, Homebrew, mise, Nix,
   cargo). Read at start.
 - `wsl`: Windows only. Choose the distro for **This computer** in Settings → Machines,
   then Restart (or run `app.restart`). The app and `appHome()` stay on Windows.
-  Setup can install `hc` in the distro or continue without WSL. Herdr keeps the
+  Setup can install `hc` in the distro or continue without WSL. Bees keeps the
   distro running after the window closes and releases it when you switch environments.
 - `worktrees`: `{ "directory": "~/Developer/worktrees" }` sets where the shipped
   New worktree dialog creates checkouts: `<directory>/<repo>/<branch>` (branch
@@ -972,7 +974,7 @@ What's about the user, never a look:
   terminal row height, column width and wheel/trackpad speed, used where the
   layout leaves them unset.
 - `font`, `font_size`, `font_weight`, `font_weight_bold`, `ui_font`: used where
-  the layout doesn't set its own. Herdr (main) leaves these unset. Bigger panels: `zoom`.
+  the layout doesn't set its own. Bees (main) leaves these unset. Bigger panels: `zoom`.
 - `font_ligatures`: programming ligatures are off by default; set `true` to
   enable them in terminal fonts such as JetBrains Mono and Fira Code. The cursor
   and background changes (including selections) break ligatures so individual cells stay clear.
@@ -1113,7 +1115,7 @@ has 124 programs (agents, editors, runtimes, tools, databases, infra);
 ## Mods: `mods/<name>/`
 
 ```
-~/.config/herdr-app/mods/<name>/
+~/.config/bees/mods/<name>/
   main.js       the mod's view, if it has one
   link.js       the terminal link handler, if it has one
   mod.json      where it first appears: { "place": "right" | "left" | "top" | "bottom" | "none", "size": 320 }
@@ -1135,7 +1137,7 @@ has 124 programs (agents, editors, runtimes, tools, databases, infra);
   ("Recent" is reserved). `words` is an optional string of search terms.
   Malformed entries and duplicate command and argument pairs are skipped.
 
-- The first time Herdr sees a folder, it docks one copy per `mod.json` into
+- The first time Bees sees a folder, it docks one copy per `mod.json` into
   the shown layout (`"none"`: only where a layout or another mod puts it).
   After that, the layouts decide. Saving any file reloads every copy in place
   (not files the app writes: `jsconfig.json`, `.d.ts`, hidden ones,
@@ -1149,7 +1151,7 @@ has 124 programs (agents, editors, runtimes, tools, databases, infra);
   timers keep running while hidden, so poll gently. Another layout starts its
   mods fresh (pane mods belong to their tab and stay); a block removed or given
   another mod or props starts over. `<mod>.<command>` reaches shown copies only.
-- Images and SVGs are referenced from `~/.config/herdr-app`:
+- Images and SVGs are referenced from `~/.config/bees`:
   `image("mods/<name>/logo.svg")` (full color), `svg("mods/<name>/icon.svg")`
   (tinted with the text color). Saving an asset under `mods/` updates every
   mod showing it, including images that were missing or invalid on first load.
@@ -1168,7 +1170,7 @@ has 124 programs (agents, editors, runtimes, tools, databases, infra);
   `~/.herdr/worktrees`; see settings.json above); the
   default sidebar nests worktree spaces under their repo's and shows each
   space's repo, branch, ahead/behind and uncommitted changes). Shipped mods
-  are Herdr's; duplicate with `mod.clone` before editing.
+  are Bees's; duplicate with `mod.clone` before editing.
 
 ### Terminal link handlers
 
@@ -1178,12 +1180,12 @@ In `mod.json`, declare what the mod can open:
 {"place":"none","link_handlers":[{"kind":"file","pattern":"(?i)\\.png$"}]}
 ```
 
-Herdr offers the same URLs and paths it detects for native clicks, including
+Bees offers the same URLs and paths it detects for native clicks, including
 recognized paths that are missing or remote. Rules use Rust regex search.
 File rules match decoded `file:` paths, and URL rules match the full URI.
 Each mod gets the link kind from its first matching rule. Plain paths use the
 native diagnostic suffix fallback. Bare filenames and backslash paths are skipped.
-The first time a mod has link rules on a personal layout, Herdr adds it to
+The first time a mod has link rules on a personal layout, Bees adds it to
 that layout. Edit `link_handlers` to reorder or remove it.
 
 Export `handleLink(click)` from `link.js` (it can be async). It receives
@@ -1193,10 +1195,10 @@ names the clicked terminal and its machine, cwd, pane, tab and space.
 null for remote, unresolved or non-UTF-8 paths. Plain paths can carry a
 `:line` or `:line:column` suffix, exposed as optional 1-based `link.line` and
 `link.column`. Line ranges (`:5-12`, `#L5-L12`, `#L5-12`) and anchors (`#L5`)
-set `link.line` to the first line. A column needs a valid line. Herdr keeps a
+set `link.line` to the first line. A column needs a valid line. Bees keeps a
 verified literal filename intact and can report coordinates even when
 `link.path` is null.
-File URIs have no coordinates. Herdr can verify their local paths when the
+File URIs have no coordinates. Bees can verify their local paths when the
 host is empty or `localhost`. With WSL active, verified guest files give the
 handler a Linux path, even if Windows opens the file. A link handler starts
 without opening a view and shares `localStorage` with views of the same mod
@@ -1210,7 +1212,7 @@ answer. A load or handler error stops the click, shows a toast and appears in
 ### Check before you finish
 
 ```sh
-herdr-app check ~/.config/herdr-app/mods/<name>
+herdr-app check ~/.config/bees/mods/<name>
 ```
 
 Loads and renders the mod's view if it has one. It validates link rules.
@@ -1263,7 +1265,7 @@ export default class Branches extends View {
 Rules:
 - `main.js` default-exports a class extending `View`. `init(props, cx)` runs
   once; `render(cx)` describes the UI and runs again after `cx.notify()` and
-  whenever Herdr's live data changes (spaces, agents, terminals, focus,
+  whenever Bees's live data changes (spaces, agents, terminals, focus,
   theme, shared state). Don't poll those.
 - Module code runs once per source version and is shared by copies, even after all
   copies close. Keep instance state and host calls in constructor/init, not module
@@ -1361,7 +1363,7 @@ that reports no left button.
 `.when(cond, (el) => …)`, `.children([...])`. Controls from `gpui-base`
 (`Button`, `Checkbox`, `Switch`, `InputState` + `Input`) are unstyled: style
 them. Text states (`InputState`, `TextareaState`, `EditorState`) take the
-keyboard with `focus()` and give it back with `blur()`. Herdr then hands the
+keyboard with `focus()` and give it back with `blur()`. Bees then hands the
 keyboard to the dialog or pane, and the field stays usable. `release()` frees
 the state. Text: `TextView.markdown(id, text)` renders Markdown.
 `.raw_html(false)` shows embedded HTML tags and blocks as literal text.
@@ -1401,7 +1403,7 @@ All of it is in `herdr.d.ts`. In short:
   the first read even if it fails, and offline machines are unavailable),
   `agents()` (status, app, space, tab, pinned, focused and `since`, which is
   null when the initial time is unknown and stays the same when looking at a
-  "done" agent on any Herdr client turns it "idle"), `terminals()` (every core
+  "done" agent on any Bees client turns it "idle"), `terminals()` (every core
   terminal), `focused()`, `layout()`, `theme()` (every color by
   name: background (the terminals', cards), canvas (behind cards), chrome
   (sidebars, bars), surface, popover, raised, hover, selected, border,
@@ -1428,7 +1430,7 @@ All of it is in `herdr.d.ts`. In short:
 - Overlays: `openOverlay({ mod, props, kind: "dialog" | "popup" | "window", width, height, at, frame })`
   returns an id; the mod gets `props().overlay` and closes itself with
   `closeOverlay(id)`; Esc closes the top dialog or popup. `frame: "none"`
-  drops Herdr's border, corners and shadow so the mod draws its own.
+  drops Bees's border, corners and shadow so the mod draws its own.
   `notify({ title, body, level, icon, timeout })` posts a notification, drawn
   by the layout-chosen mod (default: `toast`).
 - Windows (`kind: "window"`): stay open until closed, over the layout and
@@ -1475,7 +1477,7 @@ All of it is in `herdr.d.ts`. In short:
   Files and Changes coalesce watch events and poll while the window is focused.
   Polling starts at 10 seconds, and both kinds of refresh wait longer after slow Git scans.
 - Window title: `setWindowTitle(title)` sets the OS window's title, which window switchers,
-  taskbars and time trackers read. The last call wins; `null` restores `Herdr`. Call it when the
+  taskbars and time trackers read. The last call wins; `null` restores `Bees`. Call it when the
   title changes, not on every render.
 - App icon badge: `setBadge(text)` puts `text` on the app's Dock icon (macOS; other platforms
   ignore it), e.g. `setBadge(blocked ? String(blocked) : null)`. The last call wins; `null` or `""`
@@ -1487,7 +1489,7 @@ All of it is in `herdr.d.ts`. In short:
 
 Mods are trusted code: commands and network access (including `fetch`) are unrestricted.
 Other built-ins: `localStorage` (shared by mod and props), `console.log`, `fetch`,
-`import * as fs from "fs/promises"` (read in home, write under `~/.config/herdr-app`).
+`import * as fs from "fs/promises"` (read in home, write under `~/.config/bees`).
 
 ## herdr-core (`hc`)
 

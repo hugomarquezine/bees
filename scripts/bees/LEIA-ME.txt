@@ -1,0 +1,19 @@
+Bees (fork do Herdr) para Windows
+=================================
+
+1. Feche o Herdr se estiver aberto (seus agentes continuam rodando no herdr-core).
+2. Rode instalar-bees.ps1 (botão direito > Executar com o PowerShell).
+   Ou só dê dois cliques em bees.exe, sem instalar.
+3. Abra o Bees pelo menu Iniciar.
+
+Na primeira vez, o Bees copia suas configurações do Herdr
+(%USERPROFILE%\.config\herdr-app) para %USERPROFILE%\.config\bees.
+A pasta do Herdr fica como estava.
+
+O Windows pode mostrar "O Windows protegeu o computador" porque o bees.exe
+não é assinado. Clique em "Mais informações" > "Executar assim mesmo".
+
+O Bees usa o mesmo herdr-core (hc) do Herdr para rodar os terminais.
+
+Bees é um fork do Herdr (https://github.com/herdrdev/herdr-app), Apache-2.0.
+Não é afiliado ao Herdr. Veja LICENSE, NOTICE e THIRD-PARTY-NOTICES.
