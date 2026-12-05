@@ -17,7 +17,7 @@ Every file below was changed or added by the Bees fork (Apache-2.0, section 4b).
 | `src/mods.rs`, `src/main.rs` | Home is `~/.config/bees` (`BEES_HOME`, `HERDR_APP_HOME` still honored); first start copies `~/.config/herdr-app` there. |
 | `src/*.rs` (setup, main, window, macos, control, mod_files, feedback, commands, keys, sound, settings), `src/SKILL.md`, `src/mods/render_tests.rs` | Bees in titles, menus, messages and docs; update hint points at the Bees releases page. |
 | `defaults/**/*.js`, `defaults/AGENTS.md` | Bees in the app's screens, palette, settings, welcome, Bees 98; paths to `~/.config/bees`. |
-| `assets/icons/*`, `defaults/frame/welcome/bees.png` (replaces `herdr.png`) | Provisional bee icon (placeholder, not Herdr's logo). |
+| `assets/icons/*`, `defaults/frame/welcome/bees.png` (replaces `herdr.png`) | The Bees icon (its own design, not Herdr's logo). |
 | `.github/workflows/bees-windows.yml` (new), `scripts/bees/` (new) | GitHub builds `bees.exe` and a zip with an installer script; tests run on Linux. |
 | `.github/workflows/ci.yml`, `release.yml` | Upstream workflows run only by hand in the fork. |
 
