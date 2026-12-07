@@ -18,7 +18,7 @@
     "cmd-n": "space.new",
     "cmd-p": "mod.open:picker",
     "cmd-shift-a": "mod.open:abrir-projeto",
-    "cmd-shift-h": "mod.open:vila",
+    "cmd-shift-h": "mod.open:escritorio",
     "cmd-shift-p": "app.palette",
     "cmd-,": "app.settings",
     "cmd-d": "pane.split:right",

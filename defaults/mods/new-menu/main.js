@@ -104,7 +104,7 @@ export default class NewMenu extends View {
         .when(this.failed || this.agents.length === 0, el => el.child(div().px(9).py(6).text_color(t.dim).child(this.failed ? "Could not check installed agents" : "Checking installed agents…"))))
       .child(div().h(1).mx(4).my(5).bg(t.border))
       .child(this.row("open-project", svg("mods/workspace-chrome/folder-plus.svg").size(14), "Abrir projeto\u2026", () => run("mod.open", { name: "abrir-projeto" }), shortcut("mod.open:abrir-projeto")))
-      .child(this.row("open-hive", svg("mods/workspace-chrome/hexagon.svg").size(14), "Colmeia\u2026", () => run("mod.open", { name: "vila" }), shortcut("mod.open:vila")))
+      .child(this.row("open-office", svg("mods/workspace-chrome/hexagon.svg").size(14), "Escrit\u00f3rio\u2026", () => run("mod.open", { name: "escritorio" }), shortcut("mod.open:escritorio")))
       .child(this.row("space", div().w(14).child("+"), "New space", () => run("space.new"), shortcut("space.new")))
       .child(this.row("worktree", svg("mods/workspace-chrome/branch.svg").size(14), "New worktree…", () => openOverlay({ mod: "worktree", kind: "dialog", width: 460, height: 280, props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "new" } }), "", Boolean(space)))
       .child(this.row("worktree-open", svg("mods/workspace-chrome/branch.svg").size(14), "Open worktree\u2026", () => openOverlay({ mod: "worktree", kind: "dialog", width: 560, height: 480, props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "open" } }), "", Boolean(space)));

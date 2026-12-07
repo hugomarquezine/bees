@@ -1,7 +1,7 @@
 **Bees** é um app de desktop pra rodar seus agentes de IA (Claude Code, Codex e outros) e terminais num lugar só, organizados em spaces. É um fork open source do [Herdr](https://github.com/herdrdev/herdr-app), sob a mesma licença Apache 2.0. Todo o crédito da base é do Herdr e dos seus autores; o Bees não é afiliado ao Herdr.
 
 ### O que o Bees traz
-- **Colmeia:** o escritório dos seus agentes. Cada agente é o Zumbi, a abelha mascote do Bees, na sua mesa, numa sala por space: digita quando trabalha, levanta e acena quando precisa de você, sai pra dar uma volta com café quando termina e cochila quando para. Placar no topo, balão com o tempo e a tarefa, 4 cenários (Colmeia, Noite, Neon, Jardim, teclas 1 a 4) e um modo de demonstração. Clique numa abelha pra ir ao terminal dela (`Ctrl+Shift+H`).
+- **Escritório:** o escritório 3D dos seus agentes, numa janela própria, uma sala por space. Quem precisa de você ganha um "?" na cabeça e entra na lista "Precisam de você": dá pra escolher a resposta ou mandar recado sem sair do escritório, e "Mostrar no app" leva ao terminal dele (`Ctrl+Shift+H`). Precisa do Node.js; só este computador acessa.
 - **Abrir projeto:** escolha uma pasta e ela abre como space novo, já com o Claude Code rodando (`Ctrl+Shift+A`).
 - Nome e ícone próprios. Na primeira vez, o Bees copia suas configurações do Herdr, sem mexer nelas.
 

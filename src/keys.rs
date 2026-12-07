@@ -42,6 +42,8 @@ const SHIPPED_KEYS: &[&str] = &[
     include_str!("keys/shipped/v0.1.12-keys.json"),
     // Bees fork: the last upstream defaults, so untouched copies get the fork's new key.
     include_str!("keys/shipped/v0.1.20-keys.json"),
+    // Bees v0.1.0: Ctrl+Shift+H opened the Colmeia; now it opens the Escritório.
+    include_str!("keys/shipped/bees-v0.1.0-keys.json"),
 ];
 #[cfg(any(target_os = "macos", test))]
 const SHIPPED_MACOS_KEYS: &[&str] = &[
@@ -49,6 +51,7 @@ const SHIPPED_MACOS_KEYS: &[&str] = &[
     include_str!("keys/shipped/v0.1.5-keys.macos.json"),
     include_str!("keys/shipped/v0.1.15-keys.macos.json"),
     include_str!("keys/shipped/v0.1.20-keys.macos.json"),
+    include_str!("keys/shipped/bees-v0.1.0-keys.macos.json"),
 ];
 
 #[derive(serde::Deserialize)]

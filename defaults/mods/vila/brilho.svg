@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80" viewBox="0 0 160 80">
-  <!-- Bees fork: soft glow under a pad. Tinted by the mod. -->
-  <defs><radialGradient id="g" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
-  <ellipse cx="80" cy="40" rx="80" ry="40" fill="url(#g)"/>
-</svg>

@@ -137,8 +137,8 @@ export default class SheetSide extends View {
       () => openOverlay({ mod: "agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }));
     return v_flex().size_full().min_h(0).text_size(13)
       .when(!narrow, el => el.child(this.heading(t, this.agentsTitle(t)).mx(8).mt(6)
-        // Bees fork: opens the Colmeia (agents as bees).
-        .child(this.button(t, "sheet-open-hive", "hexagon", "Colmeia", () => run("mod.open", { name: "vila" })))
+        // Bees fork: opens the Escritório (the agents' live 3D office).
+        .child(this.button(t, "sheet-open-office", "hexagon", "Escritório", () => run("mod.open", { name: "escritorio" })))
         .child(sort)))
       .when(!narrow && agents().length === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
         .tooltip("Older versions and agents inside tmux may not report it.")

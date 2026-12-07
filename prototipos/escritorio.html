@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0c10">
+<title>Escritório · Bees</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Unbounded:wght@600;800&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+  :root {
+    --accent: #f2b53a;
+    --bg: #0b0c10;
+    --panel: #14161d;
+    --panel-2: #1b1e27;
+    --line: #2a2e3a;
+    --line-strong: #5c6379;
+    --text: #eceef3;
+    --muted: #a3a9b8;
+    --work: #9bc26b;
+    --need: #ff6b4a;
+    --err: #e5484d;
+    --idle: #7b8194;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.45 "Instrument Sans", "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ::selection { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .skip { position: absolute; left: 12px; top: -60px; z-index: 20; background: var(--accent); color: #1c1405; padding: 8px 12px; border-radius: 8px; font-weight: 700; }
+  .skip:focus { top: 12px; }
+
+  /* ---------- topo ---------- */
+  header { position: absolute; inset: 0 0 auto 0; height: 68px; display: flex; align-items: center; gap: 14px;
+    padding: 0 18px; z-index: 5; background: linear-gradient(#0b0c10f2 55%, transparent); }
+  h1 { margin: 0 6px 0 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+  #hLogo { height: 22px; width: auto; display: block; }
+  .hsep { width: 1px; height: 22px; background: var(--line-strong); }
+  .brand { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .now { font-size: 12.5px; font-weight: 400; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+  .now b { color: var(--text); font-weight: 600; }
+  .status { display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+  .chip { height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid transparent; background: transparent;
+    color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+    transition: background .15s ease-out, border-color .15s ease-out, color .15s ease-out; }
+  .chip:hover { background: var(--panel-2); color: var(--text); }
+  .chip b { color: var(--text); font-weight: 600; }
+  .chip[aria-pressed="true"] { border-color: var(--accent); color: var(--text); background: var(--panel-2); }
+  .chip.need { background: var(--need); border-color: var(--need); color: #1d0b05; font-weight: 700; margin-right: 6px; }
+  .chip.need b { color: #1d0b05; font-weight: 800; }
+  .chip.need:hover { filter: brightness(1.06); }
+  .chip.err { border-color: var(--err); color: #ffc9cb; }
+  .chip[hidden] { display: none; }
+  .mk { width: 18px; height: 18px; flex: none; display: inline-grid; place-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--work); }
+  .ring { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--idle); }
+  .bang { width: 16px; height: 16px; border-radius: 50%; background: #1d0b05; color: var(--need); font-size: 11px; font-weight: 800; display: grid; place-items: center; line-height: 1; }
+  .bang.solid { background: var(--need); color: #1d0b05; }
+  .xmark { width: 16px; height: 16px; border-radius: 4px; background: var(--err); color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; line-height: 1; }
+  .spacer { flex: 1; }
+  .ghost { height: 34px; padding: 0 12px; border-radius: 10px; background: transparent; border: 1px solid var(--line-strong);
+    cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; transition: background .15s ease-out, border-color .15s ease-out; }
+  .ghost:hover { background: var(--panel-2); border-color: #6e7590; }
+  .ghost[aria-pressed="true"] { background: var(--panel-2); border-color: var(--accent); }
+
+  /* ---------- palco 3D ---------- */
+  #stage { position: absolute; inset: 0; touch-action: none; cursor: grab; background: var(--bg); }
+  #stage.dragging { cursor: grabbing; }
+  #stage.hovering { cursor: pointer; }
+  #stage:focus-visible { outline-offset: -4px; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); z-index: 1; pointer-events: none; }
+
+  /* ---------- etiquetas (HTML por cima) ---------- */
+  #labels { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
+  .lbl { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; max-width: 220px; white-space: nowrap;
+    height: 26px; padding: 0 10px 0 6px; border-radius: 13px; border: 1px solid #ffffff1f;
+    background: #0d0e13d9; backdrop-filter: blur(6px); color: var(--text); font-size: 12.5px; font-weight: 600;
+    box-shadow: 0 6px 16px -8px #000c, 0 1px 3px #0008; transition: opacity .2s ease-out, border-color .15s ease-out; }
+  .lbl:hover, .lbl.sel { border-color: var(--accent); z-index: 4; }
+  .lbl .nm { overflow: hidden; text-overflow: ellipsis; }
+  .lbl.idle { color: #c4c8d2; font-weight: 500; }
+  .lbl.error { border-color: var(--err); }
+  .lbl.need { height: auto; padding: 7px 12px 8px 8px; border-radius: 12px; flex-direction: column; align-items: flex-start; gap: 2px;
+    background: var(--need); border-color: #ffffff40; color: #1d0b05; z-index: 2; max-width: 260px; white-space: normal;
+    box-shadow: 0 1px 0 #ffffff40 inset, 0 12px 24px -10px #ff6b4acc, 0 2px 6px -2px #000a; }
+  .lbl.need .top { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+  .lbl.need .q { font-size: 12.5px; font-weight: 500; color: #3a1408; line-height: 1.35; max-width: 236px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .lbl.need::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; margin-left: -6px;
+    background: var(--need); transform: rotate(45deg); border-radius: 2px; z-index: -1; }
+  .lbl.need.shifted::after { display: none; }
+  /* sem espaço para o nome: vira um ponto de estado; o nome aparece ao passar o mouse ou focar */
+  .lbl.pin { width: 14px; height: 14px; padding: 0; border-radius: 50%; border: 2px solid #0d0e13; gap: 0; background: var(--work); }
+  .lbl.pin.idle { background: #0d0e13; border: 2px solid var(--idle); }
+  .lbl.pin .mk, .lbl.pin .nm { display: none; }
+  .lbl.pin::before { content: ""; position: absolute; inset: -12px; }
+  .lbl.pin:hover, .lbl.pin:focus-visible { width: auto; height: 26px; padding: 0 10px 0 6px; border-radius: 13px; background: #0d0e13f0; border: 1px solid var(--accent); gap: 6px; z-index: 5; }
+  .lbl.pin:hover .mk, .lbl.pin:hover .nm, .lbl.pin:focus-visible .mk, .lbl.pin:focus-visible .nm { display: inline-grid; }
+  .lbl.pin:hover .nm, .lbl.pin:focus-visible .nm { display: inline; }
+  .lbl.enter { animation: pop .22s cubic-bezier(.16,1,.3,1); }
+  @keyframes pop { from { opacity: 0; scale: .92; } }
+  .leader { position: absolute; left: 0; top: 0; height: 1.5px; background: #ff6b4aaa; transform-origin: 0 50%; pointer-events: none; z-index: 1; }
+  .leader::after { content: ""; position: absolute; right: -3px; top: -2.25px; width: 6px; height: 6px; border-radius: 50%; background: var(--need); }
+  .plaque { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 1;
+    display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .plaque .nm { padding: 4px 12px; border-radius: 999px; background: #0b0c11e6; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    font-size: 13px; font-weight: 700; letter-spacing: .08em; color: #f3efe6; box-shadow: 0 0 16px -4px color-mix(in srgb, var(--accent) 60%, transparent); }
+  .plaque .ct { font-size: 12.5px; color: #b8bfcc; background: #0b0c10cc; padding: 0 6px; border-radius: 6px; }
+  .plaque .ct em { font-style: normal; font-weight: 700; }
+  .plaque .ct em.need { color: #ff8a6c; }
+  .plaque .ct em.err { color: #ff9a9d; }
+
+  /* ---------- controles ---------- */
+  .zoom { position: absolute; right: 18px; bottom: 18px; display: flex; flex-direction: column; z-index: 4;
+    border: 1px solid var(--line-strong); border-radius: 12px; background: var(--panel); overflow: hidden;
+    transition: transform .22s cubic-bezier(.16,1,.3,1); }
+  body.panel-open .zoom { transform: translateX(-354px); }
+  .zoom button { width: 40px; height: 40px; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; }
+  .zoom button + button { border-top: 1px solid var(--line); }
+  .zoom button:hover { background: var(--panel-2); }
+  .hint { position: absolute; left: 18px; bottom: 18px; color: var(--muted); font-size: 12.5px; z-index: 4; display: flex; align-items: center; gap: 10px; }
+  .help { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--panel); cursor: pointer; font-weight: 700; }
+  .keys { position: absolute; left: 18px; bottom: 62px; z-index: 6; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+    display: none; box-shadow: 0 18px 40px -16px #000c; }
+  .keys.open { display: block; }
+  .keys dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13px; }
+  .keys dt { font-weight: 700; } .keys dd { margin: 0; color: var(--muted); }
+  .keys p { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+  kbd { font: 600 12px/1 "Instrument Sans", sans-serif; padding: 3px 6px; border-radius: 5px; border: 1px solid var(--line-strong); background: var(--panel-2); }
+
+  /* ---------- painel ---------- */
+  aside { position: absolute; top: 74px; right: 18px; bottom: 74px; width: 340px; z-index: 6;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; display: flex; flex-direction: column;
+    box-shadow: 0 1px 0 #ffffff08 inset, 0 24px 48px -16px #000c, 0 4px 12px -4px #0008;
+    transform: translateX(16px); opacity: 0; visibility: hidden;
+    transition: transform .22s cubic-bezier(.16,1,.3,1), opacity .18s ease-out, visibility 0s linear .22s; }
+  aside.open { transform: none; opacity: 1; visibility: visible; transition: transform .22s cubic-bezier(.16,1,.3,1), opacity .18s ease-out, visibility 0s; }
+  aside .head { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 8px; gap: 8px; }
+  aside h2 { margin: 0; font-size: 18px; font-weight: 700; }
+  #pTitle:focus { outline: none; }
+  #pTitle:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+  aside .body { overflow: auto; padding: 0 8px 24px; scrollbar-width: thin; scrollbar-color: #2a3142 transparent;
+    mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
+  .x { width: 34px; height: 34px; border-radius: 9px; border: 0; background: transparent; cursor: pointer; color: var(--muted); flex: none; }
+  .x:hover { background: var(--panel-2); color: var(--text); }
+  .search { margin: 2px 16px 8px; position: relative; }
+  .search input { width: 100%; height: 38px; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 10px; padding: 0 12px 0 34px; color: var(--text); }
+  .search svg { position: absolute; left: 11px; top: 11px; color: var(--muted); }
+  h3.room-h { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 18px 8px 6px; display: flex; gap: 8px; }
+  h3.room-h em { font-style: normal; color: #ff8a6c; letter-spacing: 0; text-transform: none; font-weight: 600; }
+  .rl { list-style: none; margin: 0; padding: 0; }
+  .row { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 8px; border-radius: 10px;
+    border: 0; background: transparent; text-align: left; cursor: pointer; }
+  .row:hover { background: var(--panel-2); }
+  .row.need { background: #ff6b4a14; }
+  .row .t { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .row .t strong { font-size: 15px; font-weight: 600; }
+  .row .t span { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row.need .t span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .tabs { display: flex; gap: 6px; padding: 0 16px 6px; flex-wrap: wrap; }
+  .tabs .chip { border-color: transparent; }
+  .detail { padding: 2px 16px 16px; display: flex; flex-direction: column; gap: 16px; }
+  .detail .lab { color: var(--muted); font-size: 12.5px; margin-bottom: 2px; }
+  .detail .big { font-size: 16px; }
+  .ask { background: #ff6b4a18; border: 1px solid #ff6b4a55; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .ask .big { font-weight: 600; }
+  .quick { display: flex; gap: 8px; flex-wrap: wrap; }
+  .primary { height: 40px; padding: 0 16px; border-radius: 10px; border: 0; background: var(--accent); color: #1c1405; font-weight: 700; cursor: pointer; }
+  .primary:hover { filter: brightness(1.08); }
+  .secondary { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: transparent; cursor: pointer; }
+  .secondary:hover { background: var(--panel-2); }
+  .danger { color: #ff9a9d; border-color: #e5484d99; font-weight: 600; }
+  .danger:hover { background: #e5484d1f; }
+  .lab-note { font-size: 12px; color: var(--muted); }
+  .back { display: none; }
+  .reply { display: flex; gap: 8px; }
+  .reply input, .field input[type=text] { flex: 1; height: 40px; min-width: 0; background: var(--bg); border: 1px solid var(--line-strong); color: var(--text); border-radius: 10px; padding: 0 12px; }
+  .field { display: flex; flex-direction: column; gap: 8px; padding: 10px 8px; }
+  .field .lab, .field label { font-size: 12.5px; color: var(--muted); }
+  .logoPrev { height: 56px; border-radius: 10px; background: #0b0c10; border: 1px solid var(--line); display: grid; place-items: center; }
+  .logoPrev img { max-height: 30px; max-width: 80%; }
+  .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+  .sw { width: 32px; height: 32px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; box-shadow: 0 0 0 1px #0006 inset; }
+  .sw[aria-checked="true"] { border-color: var(--text); }
+  input[type=range] { accent-color: var(--accent); width: 100%; }
+  .sep { height: 1px; background: var(--line); margin: 8px; }
+  .toast { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 8; background: var(--panel-2); border: 1px solid var(--line-strong);
+    border-radius: 10px; padding: 10px 14px; opacity: 0; transition: opacity .2s ease-out; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .toast.act { pointer-events: auto; display: flex; align-items: center; gap: 14px; }
+  .toast .undo { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font-weight: 700; cursor: pointer; }
+
+  .empty { position: absolute; inset: 0; display: none; place-items: center; z-index: 2; text-align: center; }
+  .empty.show { display: grid; }
+  .empty div { max-width: 320px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+  .empty p { margin: 0; color: var(--muted); }
+
+  @media (pointer: coarse) {
+    .chip, .ghost, .zoom button { min-height: 44px; min-width: 44px; }
+    .help { width: 44px; height: 44px; }
+    .lbl { min-height: 32px; }
+  }
+  @media (max-width: 1080px) {
+    .lbt, .chip .w { display: none; }
+    header { gap: 10px; }
+    .now { max-width: 180px; }
+  }
+  @media (max-width: 760px) {
+    header { padding: 0 12px; gap: 8px; }
+    .hsep, .brand, .status .chip:not(.need):not(.err), #listBtn { display: none; }
+    #stage, .zoom, .hint, #labels, .keys, .loading { display: none !important; }
+    .chip.need .w { display: inline; }
+    .chip, .ghost { height: 44px; min-width: 44px; justify-content: center; flex-shrink: 0; }
+    #customBtn { width: 44px; padding: 0; }
+    aside { top: 68px; left: 0; right: 0; bottom: 0; width: auto; border-radius: 16px 16px 0 0; border-bottom: 0;
+      transform: none; opacity: 1; visibility: visible; transition: none; }
+    aside .x.close-panel { display: none; }
+    .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .tabs .chip { flex: none; height: 40px; }
+    .field input[type=text], .reply input, .search input { font-size: 16px; }
+    .sw { width: 40px; height: 40px; }
+    .back { display: flex; align-items: center; gap: 6px; min-height: 44px; margin: 0 16px 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#panel" id="skip">Pular para a lista de agentes</a>
+<header>
+  <h1>
+    <img id="hLogo" alt="">
+    <span class="hsep" aria-hidden="true"></span>
+    <span class="brand"><span>Escritório</span><span class="now" id="now"></span></span>
+  </h1>
+  <div class="status">
+    <button class="chip need" id="cNeed" data-f="need"><span class="mk"><span class="bang">!</span></span><b id="nNeed">0</b><span class="w" id="wNeed">precisam de você</span></button>
+    <button class="chip err" id="cErr" data-f="error"><span class="mk"><span class="xmark">×</span></span><b id="nErr">0</b><span class="w">com erro</span></button>
+    <button class="chip" data-f="working" aria-pressed="false"><span class="mk"><span class="dot"></span></span><b id="nWork">0</b><span class="w">trabalhando</span></button>
+    <button class="chip" data-f="idle" aria-pressed="false"><span class="mk"><span class="ring"></span></span><b id="nIdle">0</b><span class="w">livres</span></button>
+  </div>
+  <span class="spacer"></span>
+  <button class="ghost" id="listBtn" aria-pressed="false" aria-controls="panel" aria-label="Todos os agentes">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="lbt">Todos os agentes</span></button>
+  <button class="ghost" id="customBtn" aria-pressed="false" aria-controls="panel" aria-label="Personalizar escritório" title="Personalizar">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10.5" cy="4.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="5.5" cy="11.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="lbt">Personalizar</span></button>
+</header>
+
+<main id="stage" aria-label="Mapa do escritório. Com o foco aqui: N vai para quem precisa de você, 0 mostra tudo, mais e menos aproximam, setas andam" tabindex="0"></main>
+<div class="loading" id="loading">Montando o escritório…</div>
+<div id="labels"></div>
+<div class="empty" id="empty"><div>
+  <strong>O escritório está vazio</strong>
+  <p>Abra um projeto e chame o primeiro agente. Ele aparece aqui numa mesa.</p>
+  <button class="primary">Abrir projeto…</button>
+</div></div>
+
+<div class="zoom" role="group" aria-label="Zoom">
+  <button id="zin" aria-label="Aproximar" title="Aproximar  +"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
+  <button id="zout" aria-label="Afastar" title="Afastar  −"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
+  <button id="zfit" aria-label="Ver o escritório inteiro" title="Ver tudo  0"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</div>
+<div class="hint"><button class="help" id="helpBtn" aria-expanded="false" aria-controls="keys" aria-label="Como andar pelo escritório">?</button><span>Clique numa pessoa para ver o que ela faz · arraste para andar · role para aproximar</span></div>
+<div class="keys" id="keys"><dl>
+  <dt><kbd>N</kbd></dt><dd>Próximo que precisa de você</dd>
+  <dt><kbd>0</kbd></dt><dd>Ver o escritório inteiro</dd>
+  <dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Aproximar e afastar</dd>
+  <dt><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Andar pelo escritório</dd>
+  <dt><kbd>Esc</kbd></dt><dd>Fechar o painel</dd>
+</dl><p>As teclas funcionam com o mapa selecionado.</p></div>
+
+<aside id="panel" aria-labelledby="pTitle" inert>
+  <div class="head"><h2 id="pTitle" tabindex="-1">Todos os agentes</h2>
+    <button class="x close-panel" id="pClose" aria-label="Fechar painel"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
+  <div id="pTabs"></div>
+  <div class="body" id="pBody"></div>
+</aside>
+<div class="sr-only" aria-live="polite" id="announce"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script type="module">
+import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+// ================= dados de exemplo =================
+const PROJ = ["Site", "Loja", "Orçamentos", "Instagram", "Financeiro", "Segurança", "Suporte", "App", "SEO",
+  "Blog", "Estoque", "Clientes", "Catálogo", "Campanhas", "Infra", "Dados", "Atendimento"];
+const NAMES = ["Ana", "Bruno", "Caio", "Duda", "Edu", "Fernanda", "Gui", "Helena", "Ivo", "Júlia", "Kai", "Lia",
+  "Marcos", "Nina", "Otto", "Paula", "Rafa", "Sofia", "Téo", "Vera", "Wagner", "Yara", "Zeca", "Alice"];
+const TASK = ["Ajustando o layout da página inicial", "Corrigindo o cálculo do frete no checkout", "Revisando o plano antes de executar",
+  "Rodando os testes da área do cliente", "Escrevendo a página de preços", "Procurando senhas esquecidas no código",
+  "Otimizando as imagens do catálogo", "Atualizando bibliotecas com falha conhecida", "Montando o relatório de vendas", "Traduzindo as páginas para inglês"];
+const ASK = [["Posso apagar a pasta /antigo?", "Sim, apagar /antigo"], ["Qual cor uso no botão de compra?", null], ["Preciso da chave da API do frete.", null],
+  ["Publico agora ou espero você revisar?", "Sim, publicar agora"], ["Dois testes falharam. Sigo mesmo assim?", "Sim, seguir"]];
+// cada erro diz o próximo passo: [o que aconteceu, botão, aviso depois do clique, volta a trabalhar?]
+const ERR = [["A janela de trabalho fechou antes de terminar", "Reabrir", "{n} voltou a trabalhar.", true],
+  ["Acabou o limite de uso do Claude. Volta às 14h.", "Avisar quando voltar", "Combinado: você recebe um aviso às 14h.", false],
+  ["Sem internet para instalar o que precisava", "Tentar de novo", "{n} voltou a trabalhar.", true]];
+const HAIR = ["#1d1714", "#3b2a20", "#6b4a2f", "#141416", "#8a6a45", "#2b2322", "#b08a5a"];
+const SKIN = ["#e9c2a0", "#d29f7a", "#a8714f", "#7a4f35", "#f0d2b8", "#c58c65"];
+const SHIRT = ["#3d4250", "#e8e4dc", "#5a4e44", "#2a3a4a", "#7a6a58", "#4a5a4c", "#8b8f98", "#2b2d33", "#a77d52", "#6b3f3a"];
+const STATES = ["working", "working", "working", "need", "idle"];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+let agents = [];
+function makeAgents(n) {
+  const old = agents;
+  agents = Array.from({ length: n }, (_, i) => old[i] || {
+    id: i, name: NAMES[i % NAMES.length] + (i >= NAMES.length ? " " + (Math.floor(i / NAMES.length) + 1) : ""),
+    status: i === 1 || i === 9 || i === 10 ? "need" : i === 13 ? "error" : i === 3 || i === 7 ? "idle" : i < 14 ? "working" : pick(STATES),
+    task: TASK[(i * 3 + Math.floor(i / 6)) % TASK.length], ask: ASK[(i * 2) % ASK.length], err: ERR[i % ERR.length],
+    hair: HAIR[(i * 5) % HAIR.length], skin: SKIN[(i * 7) % SKIN.length], shirt: SHIRT[(i * 3) % SHIRT.length],
+    style: i % 3, gear: i % 4,
+  });
+}
+const LOGO_MARQ = "data:image/png;base64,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";
+let company = "MarQ", logoURL = LOGO_MARQ;
+const accent = () => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+
+// ================= 3D: base =================
+const stage = document.getElementById("stage"), labels = document.getElementById("labels");
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#0b0c10");
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
+scene.environmentIntensity = .22;
+
+const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, .1, 400);
+const CAM_DIR = new THREE.Vector3(1, .95, 1.25).normalize();
+const view = { target: new THREE.Vector3(), half: 12 };
+function applyCamera() {
+  const W = stage.clientWidth || 1, H = stage.clientHeight || 1, asp = W / H;
+  camera.left = -view.half * asp; camera.right = view.half * asp; camera.top = view.half; camera.bottom = -view.half;
+  camera.position.copy(view.target).addScaledVector(CAM_DIR, 120);
+  camera.lookAt(view.target);
+  camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  dirty = true;
+}
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+let gtao = null;
+try { gtao = new GTAOPass(scene, camera, 1, 1); gtao.output = GTAOPass.OUTPUT.Default; gtao.blendIntensity = .9;
+  gtao.updateGtaoMaterial({ radius: .6, distanceExponent: 1.4, thickness: 1.2, scale: 1, samples: 12 });
+  composer.addPass(gtao); } catch (e) { gtao = null; }
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .55, .5, .82);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+function resize() {
+  const W = stage.clientWidth, H = stage.clientHeight;
+  if (!W || !H) return;
+  renderer.setSize(W, H, false); composer.setSize(W, H);
+  applyCamera();
+}
+
+// ================= texturas feitas em código =================
+function canvasTex(w, h, draw, repeat) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  draw(c.getContext("2d"), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
+  return t;
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+const woodTex = canvasTex(512, 256, (g, w, h) => {
+  g.fillStyle = "#a9794c"; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 160; i++) {
+    const y = rnd(0, h), l = rnd(25, 45);
+    g.strokeStyle = `hsla(28, 45%, ${l}%, ${rnd(.08, .22)})`; g.lineWidth = rnd(.6, 2.2);
+    g.beginPath(); g.moveTo(0, y);
+    for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x / rnd(60, 120) + i) * rnd(1, 3));
+    g.stroke();
+  }
+});
+const concreteTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = "#3a3b40"; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? "255,255,255" : "0,0,0"},${rnd(.02, .07)})`; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 3)); }
+  for (let i = 0; i < 24; i++) { const gr = g.createRadialGradient(rnd(0, w), rnd(0, h), 0, rnd(0, w), rnd(0, h), rnd(40, 140)); gr.addColorStop(0, "rgba(0,0,0,.08)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+}, [6, 6]);
+const brickTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = "#151416"; g.fillRect(0, 0, w, h);
+  const rows = 16, bh = h / rows, bw = w / 4;
+  for (let r = 0; r < rows; r++) for (let c = -1; c < 5; c++) {
+    const x = c * bw + (r % 2 ? bw / 2 : 0), y = r * bh;
+    const l = rnd(16, 24); g.fillStyle = `hsl(${rnd(5, 18)}, ${rnd(8, 16)}%, ${l}%)`;
+    g.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+    for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(0,0,0,${rnd(.05, .18)})`; g.fillRect(x + rnd(2, bw - 4), y + rnd(2, bh - 4), rnd(1, 4), rnd(1, 3)); }
+  }
+}, [3, 1.2]);
+const glowTex = canvasTex(256, 256, (g, w, h) => {
+  const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+  gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.35, "rgba(255,255,255,.35)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+
+// ================= materiais =================
+const std = (color, roughness = .7, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+const M = {
+  metal: std("#141518", .38, .7),
+  frame: std("#0f1013", .45, .6),
+  wood: std("#ffffff", .55, 0, { map: woodTex }),
+  chair: std("#23252b", .85),
+  chairDark: std("#16171b", .6, .3),
+  keyboard: std("#d9d8d4", .5),
+  keys: std("#b9b8b3", .6),
+  mug: std("#ece7dd", .35),
+  paper: std("#f2efe8", .9),
+  laptop: std("#9a9ca3", .3, .8),
+  pot: std("#2b2b30", .65),
+  pot2: std("#c8bfb2", .8),
+  soil: std("#1e1611", 1),
+  leaf: ["#2f5a3c", "#3b6e48", "#467d52", "#2a4f36", "#55895c"].map(c => std(c, .7)),
+  bezel: std("#0c0d10", .4, .4),
+  screenOff: std("#0e1014", .2, .1),
+  floorRoom: std("#ffffff", .5, 0, { map: concreteTex, color: "#c9c3ba" }),
+  floor: std("#ffffff", .75, 0, { map: concreteTex, color: "#8a8780" }),
+  brick: std("#ffffff", .9, 0, { map: brickTex }),
+  glass: new THREE.MeshPhysicalMaterial({ color: "#cfd8e6", roughness: .08, metalness: 0, transparent: true, opacity: .1, depthWrite: false, side: THREE.DoubleSide }),
+  sofa: std("#4a4d57", .9),
+  rug: std("#6b5a43", 1),
+  lampShade: std("#121316", .5, .5),
+};
+const matCache = new Map();
+const col = c => { if (!matCache.has(c)) matCache.set(c, std(c, .8)); return matCache.get(c); };
+const screenMat = {};
+function statusScreen(s) {
+  const key = s + accent();
+  if (!screenMat[key]) {
+    const c = { working: new THREE.Color(accent()).lerp(new THREE.Color("#fff6e0"), .55), need: new THREE.Color("#ff6b4a"), error: new THREE.Color("#e5484d") }[s];
+    screenMat[key] = new THREE.MeshStandardMaterial({ color: "#000", emissive: c, emissiveIntensity: s === "working" ? 1.25 : 2.2, roughness: .3 });
+  }
+  return screenMat[key];
+}
+
+// ================= peças =================
+function mesh(geo, mat, x, y, z, parent, { cast = true, receive = true } = {}) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = receive;
+  if (parent) parent.add(m); return m;
+}
+const rbox = (w, h, d, r = .03) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2));
+function limb(a, b, r, mat, parent) { // cápsula entre dois pontos
+  const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
+  const m = mesh(new THREE.CapsuleGeometry(r, Math.max(.01, len - r * 0), 4, 10), mat, 0, 0, 0, parent);
+  m.position.copy(a).addScaledVector(dir, .5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  return m;
+}
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+function plant(parent, x, z, s = 1, tall = false) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); parent.add(g);
+  mesh(new THREE.CylinderGeometry(.3, .24, .6, 24), tall ? M.pot2 : M.pot, 0, .3, 0, g);
+  mesh(new THREE.CylinderGeometry(.27, .27, .04, 24), M.soil, 0, .59, 0, g, { cast: false });
+  const n = tall ? 22 : 16;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2 + rnd(-.3, .3), up = tall ? rnd(.5, 1.9) : rnd(.2, .7);
+    const leaf = mesh(new THREE.SphereGeometry(1, 10, 6), pick(M.leaf), Math.cos(a) * rnd(.12, .35), .6 + up, Math.sin(a) * rnd(.12, .35), g);
+    leaf.scale.set(tall ? .2 : .1, .035, tall ? .32 : .34);
+    leaf.rotation.set(rnd(-.6, -.2), -a + Math.PI / 2, rnd(-.5, .5));
+  }
+  if (tall) mesh(new THREE.CylinderGeometry(.03, .04, 1.9, 8), std("#4a3a2a", .9), 0, 1.4, 0, g);
+}
+
+// pessoa sentada: olha para -z (para o monitor); a câmera vê de trás e de lado
+function person(g, a, px, pz) {
+  const shirt = col(a.shirt), skin = col(a.skin), hair = col(a.hair), pants = col("#2a2c33");
+  // pernas
+  for (const s of [-1, 1]) {
+    limb(V(px + s * .14, .9, pz + .05), V(px + s * .14, .88, pz - .42), .1, pants, g);
+    limb(V(px + s * .14, .88, pz - .45), V(px + s * .15, .12, pz - .5), .085, pants, g);
+    mesh(rbox(.14, .08, .3, .04), std("#18181b", .6), px + s * .15, .05, pz - .58, g);
+  }
+  // tronco
+  const torso = mesh(new THREE.CapsuleGeometry(.25, .36, 6, 16), shirt, px, 1.32, pz + .04, g);
+  torso.scale.set(1.05, 1, .72); torso.rotation.x = -.08;
+  // braços
+  const sh = [V(px - .3, 1.56, pz + .02), V(px + .3, 1.56, pz + .02)];
+  if (a.status === "need") {
+    limb(sh[0], V(px - .34, 1.3, pz - .25), .075, shirt, g);
+    limb(V(px - .34, 1.3, pz - .25), V(px - .2, 1.32, pz - .55), .065, shirt, g);
+    limb(sh[1], V(px + .42, 2.0, pz - .05), .075, shirt, g);
+    limb(V(px + .42, 2.0, pz - .05), V(px + .45, 2.45, pz - .1), .065, shirt, g);
+    mesh(new THREE.SphereGeometry(.075, 12, 10), skin, px + .45, 2.55, pz - .1, g).userData.hand = true;
+  } else {
+    for (const s of [-1, 1]) {
+      limb(sh[s < 0 ? 0 : 1], V(px + s * .34, 1.3, pz - .25), .075, shirt, g);
+      limb(V(px + s * .34, 1.3, pz - .25), V(px + s * .17, 1.33, pz - .6), .065, shirt, g);
+      mesh(new THREE.SphereGeometry(.06, 10, 8), skin, px + s * .15, 1.33, pz - .66, g);
+    }
+  }
+  // cabeça e cabelo
+  mesh(new THREE.CylinderGeometry(.07, .08, .14, 12), skin, px, 1.76, pz + .02, g);
+  const head = mesh(new THREE.SphereGeometry(.19, 24, 18), skin, px, 1.97, pz + .0, g);
+  head.scale.set(1, 1.08, 1);
+  const cap = mesh(new THREE.SphereGeometry(.205, 24, 16, 0, Math.PI * 2, 0, Math.PI * (a.style === 1 ? .62 : .5)), hair, px, 1.99, pz + .03, g);
+  cap.rotation.x = .5;
+  if (a.style === 2) mesh(new THREE.SphereGeometry(.1, 14, 12), hair, px, 2.08, pz + .2, g); // coque
+  if (a.style === 1) { const back = mesh(new THREE.CapsuleGeometry(.17, .18, 4, 12), hair, px, 1.86, pz + .1, g); back.scale.set(1.1, 1, .6); }
+}
+
+function chair(g, px, pz, away) {
+  const c = new THREE.Group(); c.position.set(px, 0, pz + (away ? .55 : 0)); if (away) c.rotation.y = .35; g.add(c);
+  mesh(rbox(.66, .1, .6, .05), M.chair, 0, .78, .02, c);
+  const back = mesh(rbox(.62, .7, .09, .05), M.chair, 0, 1.22, .34, c); back.rotation.x = -.12;
+  mesh(new THREE.CylinderGeometry(.035, .035, .55, 10), M.chairDark, 0, .48, .05, c);
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * Math.PI * 2, leg = mesh(rbox(.04, .04, .34, .015), M.chairDark, Math.sin(a) * .15, .14, .05 + Math.cos(a) * .15, c);
+    leg.rotation.y = a;
+    mesh(new THREE.SphereGeometry(.035, 8, 6), M.chairDark, Math.sin(a) * .31, .04, .05 + Math.cos(a) * .31, c);
+  }
+}
+
+function desk(g, a, x, y) {
+  const cx = x + .975, cz = y + .85;
+  mesh(rbox(1.95, .06, 1.05, .02), M.wood, cx, 1.24, cz, g);
+  for (const s of [-1, 1]) { // pés em A, metal preto
+    mesh(rbox(.05, 1.2, .05, .01), M.metal, cx + s * .9, .6, cz - .42, g);
+    mesh(rbox(.05, 1.2, .05, .01), M.metal, cx + s * .9, .6, cz + .42, g);
+    mesh(rbox(.05, .05, .9, .01), M.metal, cx + s * .9, .12, cz, g);
+  }
+  // monitor (tela virada para a pessoa, +z)
+  mesh(rbox(.32, .02, .2, .01), M.bezel, cx - .05, 1.28, y + .52, g);
+  mesh(rbox(.05, .32, .05, .01), M.bezel, cx - .05, 1.42, y + .5, g);
+  mesh(rbox(1.0, .6, .045, .015), M.bezel, cx - .05, 1.82, y + .48, g);
+  const scr = mesh(new THREE.PlaneGeometry(.94, .54), a.status === "idle" ? M.screenOff : statusScreen(a.status), cx - .05, 1.82, y + .504, g, { cast: false });
+  scr.userData.screen = true;
+  // teclado, mouse, caneca, papel ou notebook
+  mesh(rbox(.62, .025, .2, .01), M.keyboard, cx - .05, 1.285, y + 1.02, g, { cast: false });
+  mesh(rbox(.1, .025, .15, .03), M.keyboard, cx + .45, 1.285, y + 1.04, g, { cast: false });
+  if (a.gear !== 1) { mesh(new THREE.CylinderGeometry(.06, .055, .14, 16), M.mug, cx + .72, 1.34, y + .7, g); }
+  if (a.gear === 1) { // notebook aberto ao lado
+    mesh(rbox(.5, .02, .34, .01), M.laptop, cx + .62, 1.28, y + .8, g);
+    const lid = mesh(rbox(.5, .32, .015, .01), M.laptop, cx + .62, 1.44, y + .64, g); lid.rotation.x = -.25;
+  }
+  if (a.gear === 2) { const p = mesh(new THREE.BoxGeometry(.3, .01, .4), M.paper, cx - .72, 1.275, y + .9, g, { cast: false }); p.rotation.y = .3; }
+  if (a.gear === 3) plant(g, cx - .78, y + .55, .35);
+}
+
+// ================= montagem =================
+const PER = 6, RW = 10, RD = 8, GAP = 1.6, WALL = 3.4;
+const SPOTS = [[1.0, 1.0], [4.0, 1.0], [7.0, 1.0], [1.0, 4.6], [4.0, 4.6], [7.0, 4.6]];
+let world = null, worldBox = new THREE.Box3(), signBox = null;
+const rooms = [], agentGroups = new Map(), rings = [];
+let lights = [];
+
+function statusRing(g, a, px, pz) {
+  if (a.status === "working" || a.status === "idle") return;
+  const c = a.status === "need" ? "#ff6b4a" : "#e5484d";
+  const r = new THREE.Mesh(new THREE.RingGeometry(.78, .9, 64), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(2.2), transparent: true, opacity: .85, depthWrite: false, toneMapped: false }));
+  r.rotation.x = -Math.PI / 2; r.position.set(px, .03, pz - .2); g.add(r);
+  const fill = new THREE.Mesh(new THREE.CircleGeometry(.78, 64), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .1, depthWrite: false }));
+  fill.rotation.x = -Math.PI / 2; fill.position.set(px, .025, pz - .2); g.add(fill);
+  rings.push({ r, a });
+}
+function buildAgent(a) {
+  const old = agentGroups.get(a.id);
+  if (old) { old.parent.remove(old); disposeGroup(old); }
+  for (let i = rings.length - 1; i >= 0; i--) if (rings[i].a === a) rings.splice(i, 1);
+  const [x, y] = a._pos;
+  const g = new THREE.Group(); g.userData.agentId = a.id;
+  const px = x + .95, pz = y + 1.95;
+  desk(g, a, x, y);
+  chair(g, px, pz, a.status === "idle");
+  if (a.status !== "idle") person(g, a, px, pz);
+  statusRing(g, a, px, pz);
+  world.add(g); agentGroups.set(a.id, g);
+  g.traverse(o => o.userData.agentId = a.id);
+  if (dimState.get(a.id)) setDim(g, true, true);
+  dirty = true;
+}
+function disposeGroup(g) { g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.ownMat) o.material.dispose(); }); }
+
+function room(ox, oy, name, list) {
+  const g = new THREE.Group(); world.add(g);
+  const acc = new THREE.Color(accent());
+  mesh(new THREE.BoxGeometry(RW, .06, RD), M.floorRoom, ox + RW / 2, .0, oy + RD / 2, g, { cast: false });
+  // vidro + caixilho preto no fundo e na esquerda; frente aberta (só pilares), para ver todo mundo
+  const glassBack = mesh(new THREE.PlaneGeometry(RW, WALL), M.glass, ox + RW / 2, WALL / 2, oy, g, { cast: false, receive: false });
+  const glassLeft = mesh(new THREE.PlaneGeometry(RD, WALL), M.glass, ox, WALL / 2, oy + RD / 2, g, { cast: false, receive: false }); glassLeft.rotation.y = Math.PI / 2;
+  const post = (x, z) => mesh(new THREE.BoxGeometry(.1, WALL, .1), M.frame, x, WALL / 2, z, g);
+  const beamX = (z, y, x0 = ox, x1 = ox + RW, t = .12) => mesh(new THREE.BoxGeometry(x1 - x0, t, t), M.frame, (x0 + x1) / 2, y, z, g);
+  const beamZ = (x, y, z0 = oy, z1 = oy + RD, t = .12) => mesh(new THREE.BoxGeometry(t, t, z1 - z0), M.frame, x, y, (z0 + z1) / 2, g);
+  for (let i = 0; i <= 5; i++) post(ox + RW * i / 5, oy);
+  for (let i = 1; i <= 4; i++) post(ox, oy + RD * i / 4);
+  for (const yy of [WALL, 1.15, .06]) { beamX(oy, yy, ox, ox + RW, .07); beamZ(ox, yy, oy, oy + RD, .07); }
+  // grade de vidro (montantes finos) como na referência
+  for (let i = 1; i < 10; i++) mesh(new THREE.BoxGeometry(.035, WALL, .035), M.frame, ox + RW * i / 10, WALL / 2, oy, g, { cast: false });
+  for (let i = 1; i < 8; i++) mesh(new THREE.BoxGeometry(.035, WALL, .035), M.frame, ox, WALL / 2, oy + RD * i / 8, g, { cast: false });
+  post(ox + RW, oy + RD); post(ox, oy + RD); post(ox + RW, oy + RD / 2); post(ox + RW / 2, oy + RD);
+  beamX(oy + RD, WALL); beamZ(ox + RW, WALL);
+  beamX(oy + RD / 2, WALL, ox, ox + RW, .1); // viga do meio, segura as luminárias
+  // luminárias pendentes: cúpula preta, luz quente puxada para a cor da marca
+  const warm = new THREE.Color("#ffe2b8").lerp(acc, .35);
+  for (const lx of [ox + 2.5, ox + 7.5]) {
+    mesh(new THREE.CylinderGeometry(.008, .008, .9, 4), M.frame, lx, WALL - .45, oy + RD / 2, g, { cast: false });
+    const shade = mesh(new THREE.ConeGeometry(.42, .32, 28, 1, true), M.lampShade, lx, WALL - .95, oy + RD / 2, g, { cast: false }); shade.material.side = THREE.DoubleSide;
+    mesh(new THREE.CircleGeometry(.38, 24), new THREE.MeshBasicMaterial({ color: warm.clone().multiplyScalar(3), toneMapped: false }), lx, WALL - 1.1, oy + RD / 2, g, { cast: false }).rotation.x = Math.PI / 2;
+  }
+  const pl = new THREE.PointLight(warm, 26, 11, 1.6); pl.position.set(ox + RW / 2, WALL - 1.0, oy + RD / 2); g.add(pl); lights.push(pl);
+  plant(g, ox + .55, oy + .55, 1.1, true);
+  plant(g, ox + RW - .6, oy + RD - .6, .8);
+  list.forEach((a, i) => { const [dx, dy] = SPOTS[i]; a._pos = [ox + dx, oy + dy]; a.room = name; buildAgent(a); });
+  rooms.push({ name, list, anchor: [ox + RW / 2, 0, oy + RD] });
+}
+function lounge(ox, oy) {
+  const g = new THREE.Group(); world.add(g);
+  mesh(new THREE.BoxGeometry(RW - 1.5, .06, RD - 1.5), M.floorRoom, ox + RW / 2, 0, oy + RD / 2, g, { cast: false });
+  mesh(new THREE.BoxGeometry(5, .02, 3.6), M.rug, ox + RW / 2, .04, oy + RD / 2 + .3, g, { cast: false });
+  const sx = ox + RW / 2, sz = oy + 2.4;
+  mesh(rbox(3.4, .45, 1.0, .12), M.sofa, sx, .3, sz, g);
+  mesh(rbox(3.4, .7, .28, .12), M.sofa, sx, .75, sz - .4, g);
+  for (const s of [-1, 1]) mesh(rbox(.3, .6, 1.0, .12), M.sofa, sx + s * 1.7, .45, sz, g);
+  mesh(rbox(1.8, .08, .9, .03), M.wood, sx, .5, oy + 4.3, g);
+  for (const s of [-1, 1]) mesh(rbox(.06, .46, .7, .01), M.metal, sx + s * .8, .25, oy + 4.3, g);
+  mesh(new THREE.CylinderGeometry(.06, .055, .14, 16), M.mug, sx - .3, .61, oy + 4.2, g);
+  mesh(new THREE.CylinderGeometry(.06, .055, .14, 16), M.mug, sx + .2, .61, oy + 4.4, g);
+  plant(g, ox + 1.6, oy + 1.6, 1.2, true); plant(g, ox + RW - 1.6, oy + 1.8, 1); plant(g, ox + 1.8, oy + RD - 1.7, .9); plant(g, ox + RW - 1.8, oy + RD - 1.6, 1.1, true);
+  const pl = new THREE.PointLight(new THREE.Color("#ffe2b8").lerp(new THREE.Color(accent()), .35), 16, 9, 1.6); pl.position.set(sx, 2.6, oy + RD / 2); g.add(pl);
+}
+
+const loader = new THREE.TextureLoader();
+function signWall(W, D) {
+  const acc = new THREE.Color(accent());
+  const H = 6.2, x0 = -2.4, z0 = -2.4, len = W + 3.4, dep = D + 3.4;
+  // paredes de tijolo (fundo e esquerda)
+  const back = mesh(new THREE.BoxGeometry(len, H, .3), M.brick, x0 + len / 2, H / 2, z0 - .15, world);
+  back.material = M.brick.clone(); back.material.map = brickTex.clone(); back.material.map.repeat.set(len / 3.2, H / 2.6); back.material.map.needsUpdate = true; back.userData.ownMat = true;
+  const left = mesh(new THREE.BoxGeometry(.3, H, dep), M.brick.clone(), x0 - .15, H / 2, z0 + dep / 2, world);
+  left.material.map = brickTex.clone(); left.material.map.repeat.set(dep / 3.2, H / 2.6); left.material.map.needsUpdate = true;
+  // letreiro: logo branco retroiluminado na cor da marca
+  const cx = W * .42, cy = 4.1, zw = z0 + .02;
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(14, 6.5), new THREE.MeshBasicMaterial({ map: glowTex, color: acc.clone().multiplyScalar(.55), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.position.set(cx, cy, zw + .01); world.add(halo);
+  const signLight = new THREE.PointLight(acc, 70, 26, 1.4); signLight.position.set(cx, cy - .5, z0 + 1.6); world.add(signLight); lights.push(signLight);
+  const wash = new THREE.PointLight(acc, 30, 22, 1.3); wash.position.set(cx, .8, z0 + 2.5); world.add(wash);
+  const sign = new THREE.Group(); world.add(sign);
+  if (logoURL) {
+    const w = 7.2;
+    loader.load(logoURL, tex => {
+      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+      const h = w * tex.image.height / tex.image.width;
+      const glow = new THREE.Color("#fff4dc").lerp(acc, .18);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, color: glow.multiplyScalar(2.4), transparent: true, alphaTest: .05, toneMapped: false }));
+      m.position.set(cx, cy, zw + .14); sign.add(m);
+      // sombra/relevo: cópia escura um pouco atrás, para parecer peça física presa à parede
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, color: "#000", transparent: true, opacity: .55, depthWrite: false }));
+      s.position.set(cx + .06, cy - .08, zw + .05); sign.add(s);
+      signBox = { min: V(cx - w / 2, cy - h / 2, zw), max: V(cx + w / 2, cy + h / 2, zw) };
+      dirty = true; placeLabels();
+    });
+  } else {
+    const c = document.createElement("canvas"); c.width = 1400; c.height = 300;
+    const g2 = c.getContext("2d"); g2.fillStyle = "#fff"; g2.font = "800 200px Unbounded, sans-serif"; g2.textBaseline = "middle"; g2.fillText(company, 10, 150);
+    const tw = Math.min(1390, g2.measureText(company).width + 20);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const w = 8 * tw / 1400, h = 8 * 300 / 1400;
+    tex.repeat.set(tw / 1400, 1);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color("#fff4dc").lerp(acc, .3).multiplyScalar(2.4), transparent: true, alphaTest: .05, toneMapped: false }));
+    m.position.set(cx, cy, zw + .14); sign.add(m);
+    signBox = { min: V(cx - w / 2, cy - h / 2, zw), max: V(cx + w / 2, cy + h / 2, zw) };
+  }
+}
+
+function layout() {
+  if (world) { scene.remove(world); disposeGroup(world); }
+  world = new THREE.Group(); scene.add(world);
+  rooms.length = 0; agentGroups.clear(); rings.length = 0; lights = []; signBox = null;
+  document.getElementById("empty").classList.toggle("show", agents.length === 0);
+  const nRooms = Math.ceil(agents.length / PER);
+  const cols = Math.max(1, Math.ceil(Math.sqrt(nRooms * 1.3)));
+  const rowsN = Math.max(1, Math.ceil(nRooms / cols));
+  const W = cols * (RW + GAP) - GAP, D = rowsN * (RD + GAP) - GAP;
+  // luz geral: céu frio fraco + sol quente suave com sombra macia
+  world.add(new THREE.HemisphereLight("#b9c4dd", "#1b1611", .55));
+  const sun = new THREE.DirectionalLight("#fff1dc", 1.1);
+  sun.position.set(W * .5 - 14, 26, D * .5 + 18); sun.target.position.set(W / 2, 0, D / 2);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  const ext = Math.max(W, D) * .8 + 6;
+  Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 1, far: 90 });
+  sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; sun.shadow.radius = 4;
+  world.add(sun, sun.target);
+  if (nRooms) {
+    mesh(new THREE.BoxGeometry(W + 3.4, .2, D + 3.4), M.floor, W / 2 - .7, -.13, D / 2 - .7, world, { cast: false });
+    signWall(W, D);
+  }
+  for (let r = 0; r < cols * rowsN; r++) {
+    const ox = (r % cols) * (RW + GAP), oy = Math.floor(r / cols) * (RD + GAP);
+    if (r >= nRooms) { if (nRooms) lounge(ox, oy); continue; }
+    room(ox, oy, PROJ[r % PROJ.length] + (r >= PROJ.length ? " 2" : ""), agents.slice(r * PER, r * PER + PER));
+  }
+  worldBox = new THREE.Box3(V(-2.6, 0, -2.6), V(W + .2, 6.2, D + .2));
+  fit();
+  syncLabels(true); counts(); applyFilter();
+  if (panelMode === "list") renderList();
+  document.getElementById("loading").remove?.();
+}
+function updateAgent(a, prev) {
+  if (a._pos) buildAgent(a);
+  syncLabels(false, a, prev); counts(); applyFilter(); updateRow(a);
+  if (selected === a && panelMode === "detail") renderDetail(a, true);
+  if (a.status === "need" && prev !== "need") { announce(`${a.name} precisa de você: ${a.ask[0]}`); setNow(`<b>${a.name}</b> perguntou agora`); }
+  if (a.status === "error" && prev !== "error") { announce(`${a.name} parou com erro: ${a.err[0]}`); setNow(`<b>${a.name}</b> parou com erro`); }
+}
+
+// ================= vista: enquadrar, zoom e arraste =================
+const HEAD = 70, FOOT = 40, SIDE = 20;
+function fit() {
+  const W = stage.clientWidth, H = stage.clientHeight;
+  if (!W || !H) return;
+  view.target.copy(worldBox.getCenter(new THREE.Vector3())); view.half = 20; applyCamera();
+  const pts = [];
+  for (const x of [worldBox.min.x, worldBox.max.x]) for (const y of [worldBox.min.y, worldBox.max.y]) for (const z of [worldBox.min.z, worldBox.max.z])
+    pts.push(V(x, y, z).applyMatrix4(camera.matrixWorldInverse));
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  const vw = Math.max(...xs) - Math.min(...xs), vh = Math.max(...ys) - Math.min(...ys);
+  const cxv = (Math.max(...xs) + Math.min(...xs)) / 2, cyv = (Math.max(...ys) + Math.min(...ys)) / 2;
+  const availW = W - SIDE * 2, availH = H - HEAD - FOOT;
+  const pxPerUnit = Math.min(availW / vw, availH / vh);
+  view.half = H / pxPerUnit / 2;
+  // centro da área livre (abaixo do topo) em unidades
+  const offY = (HEAD - FOOT) / 2 / pxPerUnit;
+  const right = V(1, 0, 0).applyQuaternion(camera.quaternion), up = V(0, 1, 0).applyQuaternion(camera.quaternion);
+  view.target.addScaledVector(right, cxv).addScaledVector(up, cyv + offY);
+  applyCamera(); placeLabels();
+}
+function panBy(dxPx, dyPx) {
+  const k = view.half * 2 / stage.clientHeight;
+  const right = V(1, 0, 0).applyQuaternion(camera.quaternion), up = V(0, 1, 0).applyQuaternion(camera.quaternion);
+  view.target.addScaledVector(right, -dxPx * k).addScaledVector(up, dyPx * k);
+  applyCamera(); placeLabels();
+}
+function zoomAt(f, sx = stage.clientWidth / 2, sy = stage.clientHeight / 2) {
+  const W = stage.clientWidth, H = stage.clientHeight;
+  const nh = Math.min(60, Math.max(2.5, view.half * f));
+  const k0 = view.half * 2 / H, k1 = nh * 2 / H;
+  const dx = sx - W / 2, dy = sy - H / 2;
+  const right = V(1, 0, 0).applyQuaternion(camera.quaternion), up = V(0, 1, 0).applyQuaternion(camera.quaternion);
+  view.target.addScaledVector(right, dx * (k0 - k1)).addScaledVector(up, -dy * (k0 - k1));
+  view.half = nh; applyCamera(); placeLabels();
+}
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function agentAt(cx, cy) {
+  if (!world) return null;
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects([...agentGroups.values()], true)[0];
+  return hit ? agents[hit.object.userData.agentId] : null;
+}
+let drag = null;
+stage.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false }; stage.setPointerCapture(e.pointerId); stage.classList.add("dragging"); });
+stage.addEventListener("pointermove", e => {
+  if (!drag) { const a = agentAt(e.clientX, e.clientY); stage.classList.toggle("hovering", !!a); return; }
+  if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 3) drag.moved = true;
+  panBy(e.clientX - drag.lx, e.clientY - drag.ly); drag.lx = e.clientX; drag.ly = e.clientY;
+});
+stage.addEventListener("pointerup", e => {
+  stage.classList.remove("dragging");
+  if (drag && !drag.moved) {
+    const a = agentAt(e.clientX, e.clientY);
+    if (a) select(a);
+    else if (selected) { selected = null; syncLabels(false); applyFilter(); }
+  }
+  drag = null;
+});
+stage.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.deltaY > 0 ? 1.12 : 1 / 1.12, e.clientX, e.clientY); }, { passive: false });
+zin.onclick = () => zoomAt(1 / 1.25); zout.onclick = () => zoomAt(1.25);
+zfit.onclick = () => fit();
+helpBtn.onclick = () => { const o = keys.classList.toggle("open"); helpBtn.setAttribute("aria-expanded", o); };
+addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") { if (e.key === "Escape") e.target.blur(); return; }
+  if (e.key === "Escape") { if (keys.classList.contains("open")) helpBtn.onclick(); else closePanel(); return; }
+  const ae = document.activeElement; // atalhos de uma tecla só com o foco no mapa (WCAG 2.1.4)
+  if (!(ae === document.body || ae === stage || labels.contains(ae))) return;
+  if (e.key === "n" || e.key === "N") nextNeed();
+  else if (e.key === "0") fit();
+  else if (e.key === "+" || e.key === "=") zoomAt(1 / 1.25);
+  else if (e.key === "-") zoomAt(1.25);
+  else if (e.key.startsWith("Arrow")) { e.preventDefault(); panBy(e.key === "ArrowLeft" ? 60 : e.key === "ArrowRight" ? -60 : 0, e.key === "ArrowUp" ? 60 : e.key === "ArrowDown" ? -60 : 0); }
+});
+addEventListener("resize", () => { resize(); fit(); });
+function nextNeed() {
+  const ns = agents.filter(a => a.status === "need");
+  if (!ns.length) { toast("Ninguém está esperando você agora."); return; }
+  const i = selected ? ns.indexOf(selected) : -1;
+  select(ns[(i + 1) % ns.length]);
+}
+
+// ================= etiquetas e placas =================
+const LBL = { working: "trabalhando", need: "precisa de você", idle: "livre", error: "parou com erro" };
+const labelNodes = new Map(), leaderNodes = new Map(), plaqueNodes = [];
+function markHTML(s, solid) {
+  return `<span class="mk" aria-hidden="true">${s === "need" ? `<span class="bang${solid ? " solid" : ""}">!</span>` : s === "error" ? '<span class="xmark">×</span>' : s === "working" ? '<span class="dot"></span>' : '<span class="ring"></span>'}</span>`;
+}
+function fillLabel(b, a) {
+  b.className = "lbl " + a.status + (selected === a ? " sel" : "");
+  if (a.status === "need") b.innerHTML = `<span class="top">${markHTML("need")}<span class="nm">${a.name}</span></span><span class="q"><span class="sr-only">precisa de você: </span>${a.ask[0]}</span>`;
+  else b.innerHTML = markHTML(a.status) + `<span class="nm" aria-hidden="true">${a.name}</span><span class="sr-only">${a.name}, ${LBL[a.status]}</span>`;
+  b.title = `${a.name}, ${LBL[a.status]}`;
+  b.dataset.sig = a.status + a.ask[0] + (selected === a);
+}
+const tmpV = new THREE.Vector3();
+function screenPt(x, y, z) { // coordenadas do mundo -> pixels da tela
+  tmpV.set(x, y, z).project(camera);
+  return [(tmpV.x + 1) / 2 * stage.clientWidth, (1 - tmpV.y) / 2 * stage.clientHeight];
+}
+function syncLabels(rebuild, changed, prev) {
+  if (rebuild) {
+    labels.replaceChildren(); labelNodes.clear(); leaderNodes.clear(); plaqueNodes.length = 0;
+    for (const r of rooms) { const d = document.createElement("div"); d.className = "plaque"; d.setAttribute("aria-hidden", "true"); labels.appendChild(d); plaqueNodes.push({ r, d }); }
+  }
+  for (const { r, d } of plaqueNodes) {
+    const need = r.list.filter(a => a.status === "need").length, err = r.list.filter(a => a.status === "error").length;
+    const extra = [need ? `<em class="need">${need} ${need === 1 ? "precisa" : "precisam"} de você</em>` : "", err ? `<em class="err">${err} com erro</em>` : ""].filter(Boolean).join(", ");
+    d.innerHTML = `<span class="nm">${r.name.toUpperCase()}</span><span class="ct">${r.list.length} ${r.list.length === 1 ? "agente" : "agentes"}${extra ? ", " + extra : ""}</span>`;
+  }
+  for (const a of agents) {
+    if (!a._pos) continue;
+    let b = labelNodes.get(a.id);
+    if (!b) {
+      b = document.createElement("button");
+      b.addEventListener("click", e => { e.stopPropagation(); select(a, b); });
+      b.addEventListener("pointerdown", e => e.stopPropagation());
+      labels.appendChild(b); labelNodes.set(a.id, b);
+      const ln = document.createElement("div"); ln.className = "leader"; ln.hidden = true; labels.appendChild(ln); leaderNodes.set(a.id, ln);
+    }
+    const sig = a.status + a.ask[0] + (selected === a);
+    if (b.dataset.sig !== sig) {
+      const hadFocus = document.activeElement === b;
+      fillLabel(b, a);
+      if (changed === a && a.status === "need" && prev !== "need") { b.classList.add("enter"); setTimeout(() => b.classList.remove("enter"), 260); }
+      if (hadFocus) b.focus();
+    }
+  }
+  placeLabels();
+}
+function placeLabels() {
+  if (!world || !stage.clientWidth) return;
+  const placed = [];
+  if (signBox) {
+    const c = [screenPt(signBox.min.x, signBox.min.y, signBox.min.z), screenPt(signBox.max.x, signBox.max.y, signBox.max.z), screenPt(signBox.min.x, signBox.max.y, signBox.min.z), screenPt(signBox.max.x, signBox.min.y, signBox.max.z)];
+    const xs = c.map(p => p[0]), ys = c.map(p => p[1]);
+    placed.push({ l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) });
+  }
+  // cabeças e corpos também são obstáculos: balão não tapa ninguém
+  for (const a of agents) {
+    if (!a._pos || a.status === "idle") continue;
+    const [hx, hy] = screenPt(a._pos[0] + .95, 1.97, a._pos[1] + 1.95), [bx, by] = screenPt(a._pos[0] + .95, 1.1, a._pos[1] + 1.95);
+    const rr = Math.max(8, Math.abs(by - hy) * .35);
+    placed.push({ l: hx - rr, r: hx + rr, t: hy - rr, b: by, body: a.id });
+  }
+  const hit = (l, t, w, h, self) => placed.some(p => p.body !== self && !(l + w + 8 < p.l || l - 8 > p.r || t + h + 8 < p.t || t - 8 > p.b));
+  for (const { r, d } of plaqueNodes) {
+    const [sx, sy] = screenPt(r.anchor[0], r.anchor[1], r.anchor[2]);
+    const w = d.offsetWidth, h = d.offsetHeight, l = sx - w / 2, t = sy + 12;
+    d.style.transform = `translate(${l}px, ${t}px)`;
+    placed.push({ l, r: l + w, t, b: t + h });
+  }
+  const unit = stage.clientHeight / (view.half * 2);
+  const far = unit < 14; // longe demais: só pontos, nomes no hover
+  const prio = { need: 0, error: 1, working: 2, idle: 3 };
+  const list = agents.filter(a => a._pos).sort((p, q) => (p === selected ? -1 : q === selected ? 1 : prio[p.status] - prio[q.status]));
+  for (const a of list) {
+    const b = labelNodes.get(a.id), ln = leaderNodes.get(a.id);
+    if (!b) continue;
+    ln.hidden = true; b.tabIndex = 0;
+    const important = a.status === "need" || a.status === "error" || a === selected;
+    b.classList.remove("shifted", "pin");
+    const [ax, ay] = screenPt(a._pos[0] + .95, a.status === "idle" ? 1.5 : a.status === "need" ? 2.62 : 2.28, a._pos[1] + (a.status === "idle" ? 1.2 : 1.95));
+    const gapY = a.status === "need" ? 10 : 6;
+    const tryAt = (w, h, offs) => { for (const [dx, dy] of offs) { const l = ax - w / 2 + dx, t = ay - gapY - h + dy; if (!hit(l, t, w, h, a.id)) return [l, t, dx, dy]; } return null; };
+    let spot = null;
+    if (!far || important) {
+      const w = b.offsetWidth, h = b.offsetHeight;
+      const ring = [[0, 0], [w / 2 + 14, h / 2], [-(w / 2 + 14), h / 2], [0, -(h + 8)], [w / 2 + 14, -(h / 2)], [-(w / 2 + 14), -(h / 2)], [w / 2 + 14, -(h + 8)], [-(w / 2 + 14), -(h + 8)]];
+      spot = tryAt(w, h, ring);
+      if (!spot && important) {
+        const more = [[0, -2 * (h + 8)], [w + 20, 0], [-(w + 20), 0], [w + 20, -(h + 8)], [-(w + 20), -(h + 8)],
+          [w / 2 + 14, -2 * (h + 8)], [-(w / 2 + 14), -2 * (h + 8)], [0, -3 * (h + 8)], [w + 20, h], [-(w + 20), h]];
+        spot = tryAt(w, h, more);
+        if (!spot) { // sem lugar livre: fica onde cobre menos (outro balão pesa mais que um corpo)
+          const cost = (l, t) => placed.reduce((s, p) => { if (p.body === a.id) return s;
+            const ox = Math.max(0, Math.min(l + w, p.r) - Math.max(l, p.l)), oy = Math.max(0, Math.min(t + h, p.b) - Math.max(t, p.t));
+            return s + ox * oy * (p.body !== undefined ? .3 : 1); }, 0);
+          let best = null;
+          for (const [dx, dy] of [...ring, ...more]) { const l = ax - w / 2 + dx, t = ay - gapY - h + dy, c = cost(l, t) + Math.hypot(dx, dy) * 2;
+            if (!best || c < best[4]) best = [l, t, dx, dy, c]; }
+          spot = best;
+        }
+      }
+    }
+    if (!spot) {
+      b.classList.add("pin");
+      const w = b.offsetWidth, h = b.offsetHeight;
+      spot = [ax - w / 2, ay - h - 2, 0, 0];
+    }
+    const [l, t, dx, dy] = spot, w = b.offsetWidth, h = b.offsetHeight;
+    b.style.transform = `translate(${l}px, ${t}px)`;
+    placed.push({ l, r: l + w, t, b: t + h });
+    if (a.status === "need" && (dx || dy)) {
+      b.classList.add("shifted");
+      const sx = l + w / 2, sy = t + h, len = Math.hypot(ax - sx, ay - sy), ang = Math.atan2(ay - sy, ax - sx);
+      ln.hidden = false; ln.style.width = len + "px"; ln.style.transform = `translate(${sx}px, ${sy}px) rotate(${ang}rad)`;
+    }
+  }
+}
+
+// ================= contadores, filtro =================
+let filter = null, selected = null;
+const dimState = new Map();
+function setDim(g, on, force) {
+  g.traverse(o => {
+    if (!o.isMesh) return;
+    if (!o.userData.ownMat) { o.userData.t0 = o.material.transparent; o.userData.o0 = o.material.opacity; o.material = o.material.clone(); o.userData.ownMat = true; }
+    o.material.transparent = on || o.userData.t0; o.material.opacity = on ? .14 : o.userData.o0;
+  });
+  dirty = true;
+}
+function counts() {
+  const c = s => agents.filter(a => a.status === s).length;
+  const n = c("need"), e = c("error");
+  cNeed.hidden = n === 0; nNeed.textContent = n; wNeed.textContent = n === 1 ? "precisa de você" : "precisam de você";
+  cNeed.setAttribute("aria-label", `${n} ${wNeed.textContent}`);
+  cErr.hidden = e === 0; nErr.textContent = e; cErr.setAttribute("aria-label", `${e} com erro`);
+  nWork.textContent = c("working"); nIdle.textContent = c("idle");
+  document.querySelector('.chip[data-f="working"]').setAttribute("aria-label", `${c("working")} trabalhando`);
+  document.querySelector('.chip[data-f="idle"]').setAttribute("aria-label", `${c("idle")} livres`);
+  document.querySelectorAll(".chip[data-f]").forEach(b => b.setAttribute("aria-pressed", filter === b.dataset.f));
+}
+function applyFilter() {
+  for (const a of agents) {
+    const g = agentGroups.get(a.id); if (!g) continue;
+    const dim = !!filter && a.status !== filter;
+    if (dimState.get(a.id) !== dim) { dimState.set(a.id, dim); setDim(g, dim); }
+    const b = labelNodes.get(a.id); if (b) b.style.opacity = dim ? .25 : "";
+  }
+}
+
+// ================= painel =================
+const panel = document.getElementById("panel"), pBody = document.getElementById("pBody"), pTitle = document.getElementById("pTitle"), pTabs = document.getElementById("pTabs");
+let panelMode = null, opener = null, query = "";
+const mobile = () => matchMedia("(max-width: 760px)").matches;
+function openPanel(mode, from) {
+  if (!panel.classList.contains("open") && from) opener = from;
+  panelMode = mode; panel.classList.add("open"); panel.inert = false; document.body.classList.add("panel-open");
+  listBtn.setAttribute("aria-pressed", mode === "list"); customBtn.setAttribute("aria-pressed", mode === "custom");
+}
+function focusTitle() { requestAnimationFrame(() => pTitle.focus({ preventScroll: true })); }
+function closePanel() {
+  if (mobile()) { if (panelMode !== "list") showList(filter); return; }
+  if (!panelMode) return;
+  panel.classList.remove("open"); panel.inert = true; panelMode = null; selected = null; filter = null; document.body.classList.remove("panel-open");
+  listBtn.setAttribute("aria-pressed", false); customBtn.setAttribute("aria-pressed", false);
+  syncLabels(false); counts(); applyFilter();
+  if (opener && document.contains(opener)) opener.focus(); opener = null;
+}
+pClose.onclick = closePanel;
+skip.onclick = e => { e.preventDefault(); showList(null, skip); };
+
+const rowNodes = new Map();
+const ORDER = { need: 0, error: 1, working: 2, idle: 3 };
+function rowSub(a) { return a.status === "need" ? a.ask[0] : a.status === "error" ? a.err[0] : a.status === "idle" ? "Livre, esperando tarefa" : a.task; }
+function fillRow(b, a) {
+  b.className = "row" + (a.status === "need" ? " need" : "");
+  b.innerHTML = `${markHTML(a.status, true)}<span class="t"><strong>${a.name}</strong><span><span class="sr-only">${LBL[a.status]}: </span>${rowSub(a)}</span></span>`;
+}
+function showList(f, from, noFocus) { filter = f; selected = null; openPanel("list", from); renderList(); syncLabels(false); counts(); applyFilter(); if (!noFocus) focusTitle(); }
+function renderList() {
+  pTitle.textContent = filter ? { need: "Precisam de você", error: "Com erro", working: "Trabalhando", idle: "Livres" }[filter] : "Todos os agentes";
+  const c = s => agents.filter(a => a.status === s).length;
+  const tabs = [[null, "Todos", agents.length], ["need", "Precisam", c("need")], ["error", "Erro", c("error")], ["working", "Trabalhando", c("working")], ["idle", "Livres", c("idle")]];
+  pTabs.className = ""; pTabs.innerHTML = `<div class="search"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><label class="sr-only" for="q">Buscar pessoa ou sala</label><input id="q" type="search" placeholder="Buscar pessoa ou sala" autocomplete="off" value="${query}"></div><div class="tabs" id="tabsRow"></div>`;
+  const row = document.getElementById("tabsRow");
+  for (const [f, lab, n] of tabs) {
+    if (f === "error" && !n) continue;
+    const t = document.createElement("button"); t.className = "chip"; t.setAttribute("aria-pressed", filter === f);
+    t.innerHTML = `${lab} <b>${n}</b>`; t.onclick = () => { filter = f; renderList(); counts(); applyFilter(); };
+    row.appendChild(t);
+  }
+  const qi = document.getElementById("q");
+  qi.oninput = () => { query = qi.value; renderRows(); };
+  renderRows();
+}
+function renderRows() {
+  rowNodes.clear(); pBody.replaceChildren();
+  const q = query.trim().toLowerCase();
+  const groups = {};
+  agents.filter(a => a._pos && (!filter || a.status === filter) && (!q || a.name.toLowerCase().includes(q) || a.room.toLowerCase().includes(q)))
+    .forEach(a => (groups[a.room] ||= []).push(a));
+  const urg = r => Math.min(...groups[r].map(a => ORDER[a.status]));
+  const names = Object.keys(groups).sort((x, y) => urg(x) - urg(y)); // sala com pendência primeiro
+  if (!names.length) pBody.innerHTML = `<p style="padding:14px 8px;color:var(--muted)">${q ? "Ninguém com esse nome ou sala." : "Ninguém neste estado agora."}</p>`;
+  for (const r of names) {
+    const need = groups[r].filter(a => a.status === "need").length;
+    const h = document.createElement("h3"); h.className = "room-h"; h.innerHTML = `${r}${need && !filter ? ` <em>${need} ${need === 1 ? "precisa" : "precisam"} de você</em>` : ""}`; pBody.appendChild(h);
+    const ul = document.createElement("ul"); ul.className = "rl"; pBody.appendChild(ul);
+    for (const a of groups[r].sort((p, q) => ORDER[p.status] - ORDER[q.status])) {
+      const li = document.createElement("li"), b = document.createElement("button"); fillRow(b, a);
+      b.onclick = () => select(a, b); li.appendChild(b); ul.appendChild(li); rowNodes.set(a.id, b);
+    }
+  }
+}
+function updateRow(a) {
+  const b = rowNodes.get(a.id);
+  if (b) { const f = document.activeElement === b; fillRow(b, a); if (f) b.focus(); }
+  if (panelMode === "list") {
+    const c = s => agents.filter(x => x.status === s).length;
+    const vals = { Todos: agents.length, Precisam: c("need"), Erro: c("error"), Trabalhando: c("working"), Livres: c("idle") };
+    document.querySelectorAll("#tabsRow .chip").forEach(t => { const k = t.firstChild.textContent.trim(); if (k in vals) t.querySelector("b").textContent = vals[k]; });
+  }
+}
+function select(a, from) { selected = a; filter = null; renderDetail(a); openPanel("detail", from); syncLabels(false); counts(); applyFilter(); focusTitle(); }
+function renderDetail(a, live) {
+  if (live && panel.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+  pTitle.textContent = a.name;
+  pTabs.className = ""; pTabs.innerHTML = '<button class="secondary back" id="backD"><span aria-hidden="true">←</span> Todos os agentes</button>';
+  backD.onclick = () => showList(null);
+  const pill = `<span style="display:inline-flex;align-items:center;gap:6px;font-weight:600">${markHTML(a.status, true)}${LBL[a.status][0].toUpperCase() + LBL[a.status].slice(1)}</span>`;
+  const risky = a.ask[1] && /apagar|publicar|deploy|excluir/i.test(a.ask[1]);
+  const secret = /chave|senha|token/i.test(a.ask[0]);
+  let main = "";
+  if (a.status === "need") main = `<div class="ask"><div class="lab" style="color:#ffb3a1">Pergunta para você</div><div class="big">${a.ask[0]}</div>
+      ${a.ask[1] ? `<div class="quick"><button class="${risky ? "secondary danger" : "primary"}" data-ans="${a.ask[1]}">${a.ask[1]}</button><button class="secondary" data-ans="Não">Não</button></div>` : ""}
+      <form class="reply" id="replyF"><label class="sr-only" for="replyI">${secret ? "Chave" : "Sua resposta"}</label><input id="replyI" type="${secret ? "password" : "text"}" placeholder="${secret ? "Cole a chave aqui" : "Responda com suas palavras…"}" autocomplete="off"><button class="secondary" type="submit">Enviar</button></form>
+      ${secret ? '<div class="lab-note">Vai direto para o agente. Não fica salvo aqui.</div>' : '<div class="lab-note">Você tem 6 segundos para desfazer depois de responder.</div>'}</div>`;
+  else if (a.status === "error") main = `<div class="ask" style="background:#e5484d14;border-color:#e5484d66"><div class="lab" style="color:#ffb0b2">O que aconteceu</div><div class="big">${a.err[0]}</div>
+      <div class="quick"><button class="primary" id="retry">${a.err[1]}</button></div></div>`;
+  else main = `<div><div class="lab">Agora</div><div class="big">${a.status === "idle" ? "Livre, esperando a próxima tarefa" : a.task}</div></div>`;
+  pBody.innerHTML = `<div class="detail"><div>${pill}</div><div><div class="lab">Sala</div><div class="big">${a.room}</div></div>${main}
+    <button class="secondary" id="term">Ver o que está fazendo</button>
+    <button class="secondary" id="backList">Todos os agentes</button></div>`;
+  pBody.querySelectorAll("[data-ans]").forEach(b => b.onclick = () => answer(a, b.dataset.ans));
+  const rf = document.getElementById("replyF"); if (rf) rf.onsubmit = e => { e.preventDefault(); const v = replyI.value.trim(); if (v) answer(a, secret ? "chave enviada" : v, secret ? "" : v); };
+  const rt = document.getElementById("retry");
+  if (rt) rt.onclick = () => { const msg = a.err[2].replace("{n}", a.name); if (a.err[3]) setStatus(a, "working"); toast(msg); };
+  term.onclick = () => toast("No app de verdade, isto abre a janela de trabalho do agente.");
+  backList.onclick = () => showList(null);
+}
+function answer(a, txt, typed = "") {
+  const prevTask = a.task;
+  a.task = `Seguindo sua resposta: “${txt}”`; setStatus(a, "working");
+  setNow(`Você respondeu <b>${a.name}</b>`);
+  const next = agents.find(x => x.status === "need" && x !== a);
+  if (next) select(next); else showList(null);
+  // toda resposta fica 6s com "Desfazer"; desfazer volta para a pergunta com o texto ainda escrito
+  toast(`Resposta enviada para ${a.name}.${next ? ` Próximo: ${next.name}.` : ""}`, () => {
+    a.task = prevTask; setStatus(a, "need"); select(a);
+    requestAnimationFrame(() => { const i = document.getElementById("replyI"); if (i && typed) i.value = typed; });
+  });
+}
+function setStatus(a, s) { const prev = a.status; a.status = s; updateAgent(a, prev); if (selected === a) renderDetail(a); }
+
+const COLORS = [["Mel", "#f2b53a"], ["Coral", "#ff8a5c"], ["Menta", "#4fd1a5"], ["Céu", "#5aa9ff"], ["Lavanda", "#a78bfa"], ["Rosa", "#f472b6"]];
+function showCustom(from) {
+  selected = null; filter = null; openPanel("custom", from); pTitle.textContent = "Personalizar";
+  pTabs.className = ""; pTabs.innerHTML = '<button class="secondary back" id="backA"><span aria-hidden="true">←</span> Voltar para os agentes</button>';
+  backA.onclick = () => showList(null);
+  const cur = accent();
+  pBody.innerHTML = `
+    <div class="field"><span class="lab">Logo na parede</span>
+      <div class="logoPrev">${logoURL ? `<img src="${logoURL}" alt="Logo atual">` : `<span class="lab">Sem logo: o nome aparece no letreiro</span>`}</div>
+      <input id="logo" type="file" accept="image/png,image/svg+xml,image/webp" class="sr-only" tabindex="-1">
+      <div class="quick"><button class="secondary" id="logoBtn" style="flex:1">${logoURL ? "Trocar logo…" : "Escolher logo…"}</button>${logoURL ? '<button class="secondary" id="logoRm">Usar o nome</button>' : ""}</div>
+      <span class="lab-note">Funciona melhor com logo claro e fundo transparente (PNG ou SVG).</span></div>
+    <div class="field"><label for="co">Nome da empresa</label><input id="co" type="text" value="${company}" placeholder="Nome da sua empresa" maxlength="24"></div>
+    <div class="field"><span class="lab" id="corLab">Cor da luz</span><div class="swatches" role="radiogroup" aria-labelledby="corLab">
+      ${COLORS.map(([n, c]) => `<button class="sw" role="radio" aria-label="${n}" aria-checked="${c === cur}" data-c="${c}" style="background:${c}"></button>`).join("")}</div></div>
+    <div class="sep"></div>
+    <div class="field"><span class="lab">Só neste protótipo</span><label for="n">Quantos agentes: <b id="nv">${agents.length}</b></label><input id="n" type="range" min="0" max="100" value="${agents.length}">
+      <button class="secondary" id="shuffle">Sortear estados</button></div>`;
+  let tmo; co.oninput = () => { company = co.value.trim() || "Sua empresa"; clearTimeout(tmo); tmo = setTimeout(() => { if (!logoURL) layout(); }, 300); };
+  pBody.querySelectorAll(".sw").forEach(b => b.onclick = () => {
+    document.documentElement.style.setProperty("--accent", b.dataset.c);
+    pBody.querySelectorAll(".sw").forEach(x => x.setAttribute("aria-checked", x === b)); layout();
+  });
+  logoBtn.onclick = () => logo.click();
+  const rm = document.getElementById("logoRm"); if (rm) rm.onclick = () => { logoURL = null; setHeaderLogo(); layout(); showCustom(); };
+  logo.onchange = () => { const f = logo.files[0]; if (f) { logoURL = URL.createObjectURL(f); setHeaderLogo(); layout(); showCustom(); } };
+  n.oninput = () => { nv.textContent = n.value; makeAgents(+n.value); layout(); };
+  shuffle.onclick = () => { agents.forEach(a => a.status = pick([...STATES, "error"])); layout(); };
+  focusTitle();
+}
+function setHeaderLogo() {
+  const img = document.getElementById("hLogo");
+  if (logoURL) { img.src = logoURL; img.alt = company; img.hidden = false; } else { img.hidden = true; }
+}
+document.querySelectorAll(".chip[data-f]").forEach(b => b.onclick = () => (filter === b.dataset.f && panelMode === "list") ? closePanel() : showList(b.dataset.f, b));
+listBtn.onclick = () => panelMode === "list" && !filter ? closePanel() : showList(null, listBtn);
+customBtn.onclick = () => panelMode === "custom" ? closePanel() : showCustom(customBtn);
+
+let tt; function toast(m, undo) {
+  const t = document.getElementById("toast"); t.replaceChildren(m);
+  t.classList.toggle("act", !!undo);
+  if (undo) { const b = document.createElement("button"); b.className = "undo"; b.textContent = "Desfazer"; b.onclick = () => { clearTimeout(tt); t.classList.remove("show", "act"); undo(); }; t.appendChild(b); }
+  t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show", "act"), undo ? 6000 : 3000);
+}
+function announce(m) { const r = document.getElementById("announce"); r.textContent = ""; setTimeout(() => r.textContent = m, 50); }
+function setNow(html) { document.getElementById("now").innerHTML = html; }
+function initialNow() {
+  const ns = agents.filter(a => a.status === "need").map(a => a.name);
+  const who = ns.length <= 2 ? ns.join(" e ") : `${ns.slice(0, 2).join(", ")} e mais ${ns.length - 2}`;
+  setNow(ns.length ? `<b>${who}</b> ${ns.length === 1 ? "espera" : "esperam"} você` : "Tudo em dia");
+}
+
+// ================= vida =================
+const born = Date.now();
+setInterval(() => {
+  if (!agents.length || Date.now() - born < 14000) return; // deixa a cena parada nos primeiros segundos
+  const a = pick(agents);
+  if (a === selected) return;
+  const prev = a.status;
+  a.status = pick(STATES);
+  if (a.status === "need") a.ask = pick(ASK); else if (a.status === "working") a.task = pick(TASK);
+  if (a.status !== prev) updateAgent(a, prev);
+}, 6000);
+
+let dirty = true;
+const clock = new THREE.Clock();
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function loop() {
+  requestAnimationFrame(loop);
+  if (!stage.clientWidth) return;
+  const t = clock.getElapsedTime();
+  if (!reduce && rings.length) {
+    for (const { r } of rings) { const k = 1 + (Math.sin(t * 2.4) * .5 + .5) * .12; r.scale.set(k, k, 1); r.material.opacity = .55 + (Math.sin(t * 2.4) * .5 + .5) * .4; }
+    dirty = true;
+  }
+  if (dirty) { composer.render(); dirty = false; }
+}
+
+makeAgents(14);
+setHeaderLogo();
+const start = () => { resize(); layout(); initialNow(); if (mobile()) showList(null, null, true); loop(); };
+document.fonts ? document.fonts.ready.then(start) : start();
+</script>
+</body>
+</html>

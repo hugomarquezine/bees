@@ -1,4 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="100" height="120" viewBox="0 0 100 120">
-  <!-- Bees fork: Zumbi's arms with a mug of coffee (work done, taking a walk). -->
-  <path d="M29 76 Q20 86 22 96" stroke="#121111" stroke-width="6.5" fill="none" stroke-linecap="round"/><circle cx="22" cy="97" r="4.8" fill="#121111"/><path d="M82 85 q7 0 7 5 q0 5 -7 5" stroke="#121111" stroke-width="3" fill="none"/><rect x="70" y="82" width="15" height="16" rx="3.5" fill="#FEFEFE" stroke="#121111" stroke-width="3"/><rect x="71.5" y="87" width="12" height="3.5" fill="#FFDB22"/><path d="M74 77 q-2 -3 0 -6 M80 77 q2 -3 0 -6" stroke="#FEFEFE" stroke-width="2" fill="none" opacity=".75" stroke-linecap="round"/><path d="M71 76 Q80 82 77 89" stroke="#121111" stroke-width="6.5" fill="none" stroke-linecap="round"/><circle cx="76" cy="90" r="4.8" fill="#121111"/>
-</svg>

@@ -1,8 +1,0 @@
-{
-  "place": "none",
-  "title": "Colmeia",
-  "overlay": { "kind": "dialog", "width": 0.92, "height": 0.88 },
-  "palette": [
-    { "title": "Colmeia: ver os agentes trabalhando", "command": "mod.open", "args": { "name": "vila" }, "words": "vila colmeia abelhas bees agentes agents hive village escritorio office sala cenario" }
-  ]
-}

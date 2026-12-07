@@ -1,0 +1,306 @@
+#!/usr/bin/env node
+// Ponte local do Escritório: lê os agentes do Herdr/Bees (pelo `hc`, o motor do Herdr)
+// e entrega para a página do escritório. Só escuta em 127.0.0.1 e exige um código
+// gerado a cada início. Não usa nenhuma dependência.
+//
+// Uso: node ponte.mjs [--porta=47900] [--abrir | --janela] [--casa=<pasta>] [--app=<bees.exe>]
+//   --abrir   abre no navegador padrão
+//   --janela  abre numa janela de app (Edge/Chrome sem abas); é o que o botão do Bees usa
+//   --casa    pasta onde fica o código da ponte em uso, para reabrir sem ligar outra
+//   --app     programa do Bees/Herdr usado no "Abrir no Bees"
+// Abre: http://127.0.0.1:47900/?t=<código que aparece no terminal>
+
+import { createServer } from "node:http";
+import { spawn, execFile } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+const DIR = dirname(fileURLToPath(import.meta.url));
+const PORTA = Number((process.argv.find(a => a.startsWith("--porta=")) || "--porta=47900").split("=")[1]);
+const TOKEN = randomBytes(24).toString("hex");
+const HC = process.env.HC_BIN || "hc";
+const arg = (nome) => { const a = process.argv.find(x => x.startsWith(`--${nome}=`)); return a ? a.slice(nome.length + 3) : null; };
+const CASA = arg("casa") || join(homedir(), ".config", "bees");
+const ARQ_PONTE = join(CASA, "escritorio-ponte.json");
+
+// O programa do app para "Abrir no Bees": o que veio em --app, o Bees instalado, ou o Herdr.
+function programaDoApp() {
+  const lista = [arg("app"), process.env.HERDR_APP_BIN,
+    process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "Programs", "bees", "bees.exe")].filter(Boolean);
+  return lista.find(p => existsSync(p)) || "herdr-app";
+}
+
+// Janela de app: Edge ou Chrome com --app (sem abas nem barra), senão o navegador padrão.
+function abrirJanela(url, comoApp) {
+  if (process.platform === "win32") {
+    const pf = [process.env["ProgramFiles(x86)"], process.env.ProgramFiles, process.env.LOCALAPPDATA].filter(Boolean);
+    const nav = comoApp && pf.flatMap(d => [join(d, "Microsoft", "Edge", "Application", "msedge.exe"),
+      join(d, "Google", "Chrome", "Application", "chrome.exe")]).find(p => existsSync(p));
+    if (nav) spawn(nav, [`--app=${url}`, "--window-size=1440,900"], { detached: true, stdio: "ignore" }).unref();
+    else execFile("cmd", ["/c", "start", "", url], { windowsHide: true });
+  } else execFile(process.platform === "darwin" ? "open" : "xdg-open", [url]);
+}
+const QUER_ABRIR = process.argv.includes("--abrir") || process.argv.includes("--janela");
+const COMO_APP = process.argv.includes("--janela");
+
+// ---------------- estado dos agentes ----------------
+let terminais = new Map();       // address -> terminal cru do hc
+const perguntas = new Map();     // address -> { texto, opcoes, lidoEm }
+let versao = 0;
+const clientes = new Set();
+
+function rodar(args, { timeout = 8000 } = {}) {
+  return new Promise((ok, falha) => {
+    execFile(HC, args, { timeout, windowsHide: true, maxBuffer: 8 << 20 }, (err, stdout, stderr) => {
+      if (err) return falha(new Error((stderr || err.message).toString().trim().slice(0, 300)));
+      ok(stdout.toString());
+    });
+  });
+}
+
+// Lê a tela de um agente travado e tenta achar a pergunta e as opções numeradas
+// (o formato das perguntas do Claude Code: "❯ 1. Yes" / "  2. No").
+function lerPergunta(texto) {
+  const linhas = texto.replace(/\r/g, "").split("\n").map(l => l.replace(/[│╭╮╰╯─]+/g, " ").replace(/\s+$/, ""));
+  let fim = linhas.length - 1;
+  while (fim > 0 && !linhas[fim].trim()) fim--;
+  const opcoes = [];
+  let i = fim, primeira = -1;
+  for (; i >= 0 && i > fim - 40; i--) {
+    const m = linhas[i].match(/^\s*(?:[❯>›]\s*)?(\d)[.)]\s+(.+?)\s*$/);
+    if (m) { opcoes.unshift({ n: m[1], texto: m[2].trim() }); primeira = i; }
+    else if (opcoes.length && linhas[i].trim() && !/^\s{4,}\S/.test(linhas[i])) break;
+  }
+  // tira duplicadas e garante sequência 1,2,3...
+  const vistas = new Set(); const ops = opcoes.filter(o => !vistas.has(o.n) && vistas.add(o.n));
+  let pergunta = "";
+  const de = primeira >= 0 ? primeira - 1 : fim;
+  for (let j = de; j >= 0 && j > de - 15; j--) {
+    const l = linhas[j].trim();
+    if (!l) { if (pergunta) break; continue; }
+    pergunta = pergunta ? l + " " + pergunta : l;
+    if (/\?\s*$/.test(l) && pergunta.length > 8) break;
+    if (pergunta.length > 240) break;
+  }
+  return { texto: pergunta.slice(0, 300), opcoes: ops.slice(0, 9) };
+}
+
+async function atualizarPergunta(t) {
+  try {
+    const out = JSON.parse(await rodar(["read", t.address, "--json"]));
+    perguntas.set(t.address, { ...lerPergunta(out.text || ""), lidoEm: Date.now() });
+  } catch (e) {
+    perguntas.set(t.address, { texto: "", opcoes: [], lidoEm: Date.now(), erro: e.message });
+  }
+}
+
+function ehAgente(t) { return t.state === "live" && t.status && t.status.app; }
+
+function resumo() {
+  const lista = [];
+  for (const t of terminais.values()) {
+    if (!ehAgente(t)) continue;
+    const onde = (t.labels && t.labels.where) || t.where || "";
+    const [espaco, aba] = onde.split(" / ");
+    const p = perguntas.get(t.address);
+    lista.push({
+      address: t.address,
+      app: t.status.app,
+      estado: t.status.state,              // working | blocked | done | idle | error
+      desde: t.status_ms || null,
+      titulo: t.title || "",
+      sala: espaco || "Sem espaço",
+      aba: aba || "",
+      pasta: t.cwd || "",
+      pergunta: t.status.state === "blocked" && p ? { texto: p.texto, opcoes: p.opcoes } : null,
+    });
+  }
+  lista.sort((a, b) => a.sala.localeCompare(b.sala) || a.address.localeCompare(b.address, undefined, { numeric: true }));
+  return { versao, agentes: lista, em: Date.now() };
+}
+
+function avisarClientes() {
+  versao++;
+  const dados = `data: ${JSON.stringify(resumo())}\n\n`;
+  for (const res of clientes) res.write(dados);
+}
+
+async function aplicarFoto(lista) {
+  const novo = new Map(lista.map(t => [t.address, t]));
+  const leituras = [];
+  for (const t of novo.values()) {
+    const antes = terminais.get(t.address);
+    const travado = ehAgente(t) && t.status.state === "blocked";
+    const mudou = !antes || !antes.status || antes.status.state !== t.status?.state || antes.status_ms !== t.status_ms;
+    if (travado && (mudou || !perguntas.has(t.address))) leituras.push(t);
+    if (!travado) perguntas.delete(t.address);
+  }
+  terminais = novo;
+  await Promise.all(leituras.map(atualizarPergunta));
+  avisarClientes();
+}
+
+// Segue o `hc events`: cada linha com `terminals` é uma foto completa.
+// Qualquer outra linha (mudança parcial) pede uma foto nova.
+let pedindoFoto = false;
+async function tirarFoto() {
+  if (pedindoFoto) return; pedindoFoto = true;
+  try {
+    const p = spawn(HC, ["events", "--json"], { windowsHide: true });
+    let buf = "";
+    const linha = await new Promise((ok, falha) => {
+      const tm = setTimeout(() => { p.kill(); falha(new Error("hc events não respondeu")); }, 6000);
+      p.stdout.on("data", d => { buf += d; const k = buf.indexOf("\n"); if (k >= 0) { clearTimeout(tm); p.kill(); ok(buf.slice(0, k)); } });
+      p.on("error", e => { clearTimeout(tm); falha(e); });
+    });
+    const d = JSON.parse(linha);
+    if (Array.isArray(d.terminals)) await aplicarFoto(d.terminals);
+  } catch (e) {
+    console.error("[ponte] não consegui ler os agentes:", e.message);
+  } finally { pedindoFoto = false; }
+}
+
+function seguirEventos() {
+  const p = spawn(HC, ["events", "--json"], { windowsHide: true });
+  let buf = "";
+  p.stdout.on("data", d => {
+    buf += d;
+    let k;
+    while ((k = buf.indexOf("\n")) >= 0) {
+      const l = buf.slice(0, k); buf = buf.slice(k + 1);
+      if (!l.trim()) continue;
+      try {
+        const d = JSON.parse(l);
+        if (Array.isArray(d.terminals)) aplicarFoto(d.terminals); else tirarFoto();
+      } catch { tirarFoto(); }
+    }
+  });
+  p.on("exit", () => { console.error("[ponte] o hc events parou; tentando de novo em 2s"); setTimeout(seguirEventos, 2000); });
+  p.on("error", e => console.error("[ponte] hc não encontrado:", e.message));
+}
+// rede de segurança: uma foto a cada 5s, caso algum evento se perca
+setInterval(tirarFoto, 5000);
+
+// ---------------- ações (lista fechada) ----------------
+const ADDR = /^(?:[\w.-]+\/)?t\d+[a-z]?$/;
+function agenteVivo(address) {
+  const t = terminais.get(address);
+  return t && ehAgente(t) ? t : null;
+}
+const acoes = {
+  // escolher uma opção numerada de uma pergunta (aperta a tecla do número)
+  async opcao({ address, n }) {
+    const t = agenteVivo(address);
+    if (!t) throw new Error("Esse agente não está mais aberto.");
+    if (t.status.state !== "blocked") throw new Error("Esse agente não está mais esperando resposta.");
+    if (!/^[1-9]$/.test(String(n))) throw new Error("Opção inválida.");
+    await rodar(["keys", address, String(n)]);
+    return "ok";
+  },
+  // mandar um recado de texto para um agente parado ou que terminou
+  async texto({ address, texto }) {
+    const t = agenteVivo(address);
+    if (!t) throw new Error("Esse agente não está mais aberto.");
+    texto = String(texto || "").trim();
+    if (!texto || texto.length > 2000) throw new Error("Mensagem vazia ou longa demais.");
+    if (t.status.state === "working") throw new Error("Esse agente está no meio de um trabalho. Espere ele terminar.");
+    const args = ["send", address, texto];
+    if (t.status.state === "blocked") args.splice(1, 0, "--force");
+    await rodar(args);
+    return "ok";
+  },
+  // cancelar a pergunta (Esc)
+  async cancelar({ address }) {
+    const t = agenteVivo(address);
+    if (!t) throw new Error("Esse agente não está mais aberto.");
+    await rodar(["keys", address, "esc"]);
+    return "ok";
+  },
+  // mostrar o agente na janela do Herdr/Bees
+  async abrir({ address }) {
+    if (!agenteVivo(address)) throw new Error("Esse agente não está mais aberto.");
+    await new Promise((ok, falha) => execFile(programaDoApp(), ["do", "agent.focus", "--terminal", address],
+      { timeout: 6000, windowsHide: true }, err => err ? falha(new Error("Não consegui mostrar no app: " + err.message.slice(0, 200))) : ok()));
+    return "ok";
+  },
+};
+
+// ---------------- servidor ----------------
+const HOSTS = new Set([`127.0.0.1:${PORTA}`, `localhost:${PORTA}`]);
+function tokenOk(v) {
+  if (typeof v !== "string" || v.length !== TOKEN.length) return false;
+  return timingSafeEqual(Buffer.from(v), Buffer.from(TOKEN));
+}
+const SEG = {
+  "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'",
+  "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "Cache-Control": "no-store",
+};
+
+const servidor = createServer(async (req, res) => {
+  // bloqueia "DNS rebinding": só aceita quem chama pelo endereço local certo
+  if (!HOSTS.has(req.headers.host || "")) { res.writeHead(403); return res.end(); }
+  const url = new URL(req.url, `http://${req.headers.host}`);
+
+  if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", ...SEG });
+    return res.end(readFileSync(join(DIR, "index.html")));
+  }
+  if (req.method === "GET" && url.pathname === "/api/estado") {
+    if (!tokenOk(url.searchParams.get("t"))) { res.writeHead(401); return res.end(); }
+    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
+    res.write(`data: ${JSON.stringify(resumo())}\n\n`);
+    clientes.add(res);
+    const vivo = setInterval(() => res.write(": ping\n\n"), 20000);
+    req.on("close", () => { clearInterval(vivo); clientes.delete(res); });
+    return;
+  }
+  if (req.method === "POST" && url.pathname.startsWith("/api/")) {
+    const origem = req.headers.origin;
+    if (origem && !HOSTS.has(origem.replace(/^https?:\/\//, ""))) { res.writeHead(403); return res.end(); }
+    if (!tokenOk(req.headers["x-token"])) { res.writeHead(401); return res.end(); }
+    const nome = url.pathname.slice(5);
+    if (!Object.hasOwn(acoes, nome)) { res.writeHead(404); return res.end(); }
+    let corpo = "";
+    for await (const c of req) { corpo += c; if (corpo.length > 8000) { res.writeHead(413); return res.end(); } }
+    let dados; try { dados = JSON.parse(corpo || "{}"); } catch { res.writeHead(400); return res.end(); }
+    if (!ADDR.test(String(dados.address || ""))) { res.writeHead(400); return res.end(); }
+    try {
+      await acoes[nome](dados);
+      console.log(`[ponte] ${new Date().toLocaleTimeString()} ${nome} -> ${dados.address}`); // nunca registra o texto
+      res.writeHead(200, { "Content-Type": "application/json" }); res.end('{"ok":true}');
+      setTimeout(tirarFoto, 400);
+    } catch (e) {
+      res.writeHead(409, { "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: false, erro: e.message }));
+    }
+    return;
+  }
+  res.writeHead(404); res.end();
+});
+
+servidor.listen(PORTA, "127.0.0.1", () => {
+  console.log("\n  Escritório local ligado.");
+  console.log(`  Abra: http://127.0.0.1:${PORTA}/?t=${TOKEN}\n`);
+  console.log("  Só este computador acessa. Feche esta janela para desligar.\n");
+  seguirEventos(); tirarFoto();
+  // Guarda o código para a próxima vez reabrir esta mesma ponte (pasta do usuário, só ele lê).
+  try { writeFileSync(ARQ_PONTE, JSON.stringify({ porta: PORTA, token: TOKEN, pid: process.pid }), { mode: 0o600 }); }
+  catch (e) { console.error("[ponte] não guardei o código:", e.message); }
+  if (QUER_ABRIR) abrirJanela(`http://127.0.0.1:${PORTA}/?t=${TOKEN}`, COMO_APP);
+});
+servidor.on("error", e => {
+  if (e.code === "EADDRINUSE") {
+    // Já tem uma ponte ligada: só abre a janela dela.
+    let antiga = null;
+    try { antiga = JSON.parse(readFileSync(ARQ_PONTE, "utf8")); } catch {}
+    if (QUER_ABRIR && antiga?.porta === PORTA && /^[0-9a-f]{48}$/.test(antiga?.token || "")) {
+      abrirJanela(`http://127.0.0.1:${PORTA}/?t=${antiga.token}`, COMO_APP);
+      setTimeout(() => process.exit(0), 1500);
+      return;
+    }
+    console.error(`\n  A porta ${PORTA} já está em uso: a ponte já deve estar aberta em outra janela.\n`);
+  } else console.error(e.message);
+  process.exit(1);
+});

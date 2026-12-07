@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Escritório",
+  "overlay": { "kind": "dialog", "width": 380, "height": 150 },
+  "palette": [
+    { "title": "Escritório: ver os agentes ao vivo", "command": "mod.open", "args": { "name": "escritorio" }, "words": "escritorio office agentes agents sala vila colmeia 3d ao vivo" }
+  ]
+}
