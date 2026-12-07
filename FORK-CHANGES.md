@@ -12,6 +12,7 @@ Every file below was changed or added by the Bees fork (Apache-2.0, section 4b).
 | `src/keys/shipped/v0.1.20-keys*.json` (new), `src/keys.rs` | The last upstream key files, so untouched installs receive the new key. |
 | `README.md`, `NOTICE` (new), `FORK-CHANGES.md` (new) | Fork credit and change list. |
 | `defaults/mods/escritorio/` (new) | Escritório: the agents' live 3D office in an app window (Edge/Chrome `--app`). The mod starts `ponte.mjs` (Node, 127.0.0.1 only, random code per start), which reads and answers agents through `hc` and serves `index.html`: a "?" over agents that need you, a side list of their questions, option buttons, a message box and "Mostrar no app". Replaces the Colmeia (`defaults/mods/vila/`, removed). |
+| `src/mods/render_tests.rs` | The render test opens the Escritório in check mode, so it doesn't start the bridge. |
 | `defaults/mods/workspace-chrome/hexagon.svg` (new) | Icon for the Escritório button. |
 | `defaults/mods/sheet-side/main.js`, `defaults/mods/new-menu/main.js`, `defaults/keys*.json` | Escritório button in the agents header, + menu row, `Ctrl+Shift+H` / `Cmd+Shift+H`. |
 | `src/keys/shipped/bees-v0.1.0-keys*.json` (new), `src/keys.rs` | Bees v0.1.0 key files, so untouched installs move `Ctrl+Shift+H` from the Colmeia to the Escritório. |
