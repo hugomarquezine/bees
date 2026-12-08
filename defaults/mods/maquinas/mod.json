@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Máquinas",
+  "overlay": { "kind": "dialog", "width": 560, "height": 520 },
+  "palette": [
+    { "title": "Máquinas: CPU, memória, disco e uso das contas", "command": "mod.open", "args": { "name": "maquinas" }, "words": "maquinas machines cpu ram memoria disco disk uso usage agy limite contas pc servidor" }
+  ]
+}
