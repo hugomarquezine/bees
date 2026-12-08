@@ -4031,6 +4031,9 @@ impl AppWindow {
                 if updating {
                     match crate::update::apply() {
                         Ok(true) => {}
+                        // Bees fork: an earlier Restart already put the new files in place but
+                        // this window stayed open; reopening is all that's left.
+                        Ok(false) if crate::update::installed_newer() => {}
                         Ok(false) => return self.fail("no update is ready yet"),
                         Err(error) => {
                             let reason = format!("Couldn't replace Bees' files: {error}.");

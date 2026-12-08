@@ -404,6 +404,12 @@ fn exe_in(app: &Path) -> PathBuf {
 }
 
 /// What `herdr-app --version` says in this folder or bundle (`0.2.0`).
+/// Bees fork: the installed files are newer than this running window (an earlier
+/// Restart swapped them in, but the window didn't close). Restarting finishes it.
+pub fn installed_newer() -> bool {
+    root().and_then(|root| version_of(&root)).is_some_and(|installed| newer(&installed, app_version()))
+}
+
 fn version_of(app: &Path) -> Option<String> {
     let out = crate::spawn::command(exe_in(app)).arg("--version").stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
