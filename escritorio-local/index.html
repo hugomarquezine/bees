@@ -250,6 +250,26 @@
   .opts button { justify-content: flex-start; text-align: left; white-space: normal; line-height: 1.35; min-height: 40px; }
   .opts button b { font-variant-numeric: tabular-nums; }
   .ask .big { white-space: pre-wrap; }
+  /* ---- chat com o agente ---- */
+  aside.chatting { width: min(420px, calc(100vw - 36px)); }
+  aside.chatting .body { mask-image: none; padding-bottom: 12px; }
+  .detail.comchat { gap: 12px; height: 100%; }
+  .dhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 13px; }
+  .dhead .sala { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chat { flex: 1; min-height: 200px; max-height: calc(100vh - 380px); overflow: auto; display: flex; flex-direction: column; gap: 8px;
+    padding: 12px 10px; margin: 0 -6px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+    scrollbar-width: thin; scrollbar-color: #2a3142 transparent; overscroll-behavior: contain; }
+  .msg { max-width: 88%; padding: 8px 11px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg.ele { align-self: flex-start; background: var(--panel-2); border-bottom-left-radius: 4px; }
+  .msg.eu { align-self: flex-end; background: #f5b5421f; border: 1px solid #f5b54240; border-bottom-right-radius: 4px; }
+  .msg.ferr { align-self: flex-start; max-width: 100%; padding: 2px 4px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .msg.ferr b { color: var(--text); font-weight: 600; }
+  .msg code { font: 12.5px ui-monospace, Consolas, monospace; background: #ffffff10; padding: 1px 4px; border-radius: 4px; }
+  .msg.novo { opacity: .6; }
+  .chat-vazio { margin: auto; text-align: center; color: var(--muted); font-size: 13px; max-width: 260px; line-height: 1.45; }
+  .reply input:disabled { opacity: .55; }
+  .dfoot { display: flex; gap: 8px; }
+  .dfoot button { flex: 1; }
 </style>
 </head>
 <body>
@@ -985,14 +1005,14 @@ let panelMode = null, opener = null, query = "";
 const mobile = () => matchMedia("(max-width: 760px)").matches;
 function openPanel(mode, from) {
   if (!panel.classList.contains("open") && from) opener = from;
-  panelMode = mode; panel.classList.add("open"); panel.inert = false; document.body.classList.add("panel-open");
+  panelMode = mode; if (mode !== "detail") panel.classList.remove("chatting"); panel.classList.add("open"); panel.inert = false; document.body.classList.add("panel-open");
   listBtn.setAttribute("aria-pressed", mode === "list"); customBtn.setAttribute("aria-pressed", mode === "custom");
 }
 function focusTitle() { requestAnimationFrame(() => pTitle.focus({ preventScroll: true })); }
 function closePanel() {
   if (mobile()) { if (panelMode !== "list") showList(filter); return; }
   if (!panelMode) return;
-  panel.classList.remove("open"); panel.inert = true; panelMode = null; selected = null; filter = null; document.body.classList.remove("panel-open");
+  panel.classList.remove("open", "chatting"); panel.inert = true; panelMode = null; selected = null; filter = null; document.body.classList.remove("panel-open");
   listBtn.setAttribute("aria-pressed", false); customBtn.setAttribute("aria-pressed", false);
   syncLabels(false); counts(); applyFilter();
   if (opener && document.contains(opener)) opener.focus(); opener = null;
@@ -1216,24 +1236,79 @@ function renderDetailLive(a, live) {
       ${a.opcoes.length ? `<div class="opts">${a.opcoes.map(o => `<button class="${o.n === "1" && !risco(a.ask[0]) ? "primary" : "secondary"}${risco(o.texto) || (o.n === "1" && risco(a.ask[0])) ? " danger" : ""}" data-n="${o.n}"><b>${o.n}.</b>&nbsp;${esc(o.texto)}</button>`).join("")}</div>
       <div class="lab-note">Cada botão aperta a tecla do número no agente de verdade.</div>`
       : `<div class="lab-note">Não consegui ler as opções desta pergunta. Abra no app para responder.</div>`}</div>`;
-  else if (a.status === "working") main = `<div><div class="lab">Agora</div><div class="big">${esc(a.task)}</div></div><div class="lab-note">Está trabalhando. Dá para mandar recado quando ele terminar.</div>`;
-  else main = `<div><div class="lab">Último trabalho</div><div class="big">${esc(a.task)}</div></div>
-      <form class="reply" id="replyF"><label class="sr-only" for="replyI">Recado para ${esc(a.name)}</label><input id="replyI" type="text" placeholder="Mande um recado: o que ele faz agora?" autocomplete="off" maxlength="2000"><button class="primary" type="submit">Enviar</button></form>`;
-  pBody.innerHTML = `<div class="detail"><div>${pill}</div><div><div class="lab">Sala</div><div class="big">${esc(a.room)}</div></div>${main}
-    <button class="secondary" id="term">Mostrar no app</button>
-    <button class="secondary" id="backList">Todos os agentes</button></div>`;
+  else {
+    const ocupado = a.status === "working";
+    main = `<form class="reply" id="replyF"><label class="sr-only" for="replyI">Mensagem para ${esc(a.name)}</label><input id="replyI" type="text" placeholder="${ocupado ? "Ele está trabalhando. Espere terminar…" : "Escreva para ele…"}" autocomplete="off" maxlength="2000"${ocupado ? " disabled" : ""}><button class="primary" type="submit"${ocupado ? " disabled" : ""}>Enviar</button></form>`;
+  }
+  panel.classList.add("chatting");
+  pBody.innerHTML = `<div class="detail comchat"><div class="dhead">${pill}<span class="sala">${esc(a.room)}</span></div>
+    <div class="chat" id="chatL" role="log" aria-live="polite" aria-label="Conversa com ${esc(a.name)}"></div>${main}
+    <div class="dfoot"><button class="secondary" id="term">Mostrar no app</button><button class="secondary" id="backList">Todos os agentes</button></div></div>`;
+  pintarChat(a.address, true);
+  vigiarChat(a);
   pBody.querySelectorAll("[data-n]").forEach(b => b.onclick = () => enviar(a, "opcao", { n: b.dataset.n }, `Resposta enviada para ${a.name}: “${b.textContent.trim()}”.`, b));
   const rf = document.getElementById("replyF");
-  if (rf) rf.onsubmit = e => { e.preventDefault(); const v = replyI.value.trim(); if (v) enviar(a, "texto", { texto: v }, `Recado enviado para ${a.name}.`, rf.querySelector("button")); };
+  if (rf) rf.onsubmit = e => { e.preventDefault(); const v = replyI.value.trim(); if (v) enviar(a, "texto", { texto: v }, `Mensagem enviada para ${a.name}.`, rf.querySelector("button")); };
   term.onclick = () => api("abrir", { address: a.address }).then(() => toast("Mostrando no app.")).catch(e => toast(e.message));
   backList.onclick = () => showList(null);
 }
+// ---- chat: a conversa do agente, lida do histórico do Claude Code pela ponte ----
+const conversas = new Map();  // address -> { suportado, mensagens }
+let chatAddr = null, chatGen = 0;
+const leve = s => esc(s).replace(/`([^`\n]{1,200})`/g, "<code>$1</code>").replace(/\*\*([^*\n]{1,200})\*\*/g, "<b>$1</b>");
+function chatHTML(d) {
+  if (!d) return `<div class="chat-vazio">Carregando a conversa…</div>`;
+  if (!d.suportado) return `<div class="chat-vazio">Por enquanto a conversa aparece só para o Claude Code. Este agente você acompanha no app.</div>`;
+  if (!d.mensagens.length) return `<div class="chat-vazio">Nada conversado ainda. Mande a primeira mensagem.</div>`;
+  const out = []; let ferr = [];
+  const fecha = () => {
+    if (!ferr.length) return;
+    const ult = ferr.slice(-2).map(t => `<b>${esc(t.nome)}</b>${t.dica ? " " + esc(t.dica) : ""}`).join(" · ");
+    const tudo = ferr.map(t => t.nome + (t.dica ? " " + t.dica : "")).join("\n");
+    out.push(`<div class="msg ferr" title="${esc(tudo)}">${ferr.length > 2 ? `${ferr.length} passos · ` : ""}${ult}</div>`); ferr = [];
+  };
+  for (const m of d.mensagens) {
+    if (m.tipo === "ferramenta") { ferr.push(m); continue; }
+    fecha();
+    const t = m.texto.length > 1800 ? m.texto.slice(0, 1800) + "…" : m.texto;
+    out.push(`<div class="msg ${m.quem === "voce" ? "eu" : "ele"}${m.novo ? " novo" : ""}">${leve(t)}</div>`);
+  }
+  fecha();
+  return out.join("");
+}
+function pintarChat(addr, novo) {
+  const el = document.getElementById("chatL"); if (!el) return;
+  const html = chatHTML(conversas.get(addr));
+  if (!novo && el._h === html) return;
+  const noFim = novo || el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  el.innerHTML = html; el._h = html;
+  if (noFim) el.scrollTop = el.scrollHeight;
+}
+function vigiarChat(a) {
+  if (chatAddr === a.address) return;  // já está vigiando este
+  const g = ++chatGen; chatAddr = a.address;
+  const vivo = () => g === chatGen && panelMode === "detail" && selected?.address === a.address && document.getElementById("chatL");
+  const tick = () => {
+    if (!vivo()) { if (g === chatGen) chatAddr = null; return; }
+    api("conversa", { address: a.address })
+      .then(r => { conversas.set(a.address, r.dados); if (vivo()) pintarChat(a.address); })
+      .catch(() => {})
+      .finally(() => { if (vivo()) setTimeout(tick, document.hidden ? 8000 : 2500); else if (g === chatGen) chatAddr = null; });
+  };
+  setTimeout(tick, 0);  // select() desenha antes de abrir o painel
+}
+function lerChatJa(addr) { chatAddr = null; const a = agents.find(x => x.address === addr); if (a && selected === a) vigiarChat(a); }
 function enviar(a, acao, extra, ok, btn) {
   if (btn) btn.disabled = true;
   api(acao, { address: a.address, ...extra }).then(() => {
     toast(ok); setNow(`Você respondeu <b>${esc(a.name)}</b>`);
     if (acao === "opcao") { const next = agents.find(x => x.status === "need" && x !== a); if (next) select(next); else showList(null); }
-    else { const i = document.getElementById("replyI"); if (i) i.value = ""; if (btn) btn.disabled = false; }
+    else {
+      const i = document.getElementById("replyI"); if (i) i.value = ""; if (btn) btn.disabled = false;
+      const c = conversas.get(a.address);
+      if (c?.suportado && extra.texto) { c.mensagens.push({ quem: "voce", tipo: "texto", texto: extra.texto, novo: true }); pintarChat(a.address, true); }
+      setTimeout(() => lerChatJa(a.address), 900);
+    }
   }).catch(e => { toast(e.message); if (btn) btn.disabled = false; });
 }
 

@@ -12,7 +12,7 @@
 
 import { createServer } from "node:http";
 import { spawn, execFile } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, openSync, readSync, closeSync, fstatSync } from "node:fs";
 import { homedir } from "node:os";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -192,7 +192,66 @@ function agenteVivo(address) {
   const t = terminais.get(address);
   return t && ehAgente(t) ? t : null;
 }
+// ---------------- conversa (o chat do escritório) ----------------
+// O Claude Code grava qual conversa cada processo usa em ~/.claude/sessions/<pid>.json
+// e a conversa em ~/.claude/projects/<pasta codificada>/<id>.jsonl. Lemos só o fim do arquivo.
+const CLAUDE = join(homedir(), ".claude");
+const pastaCodificada = (cwd) => String(cwd).replace(/[^A-Za-z0-9]/g, "-");
+function lerFim(arquivo, bytes = 3 << 20) {
+  const fd = openSync(arquivo, "r");
+  try {
+    const tam = fstatSync(fd).size, ini = Math.max(0, tam - bytes);
+    const buf = Buffer.alloc(tam - ini);
+    readSync(fd, buf, 0, buf.length, ini);
+    const txt = buf.toString("utf8");
+    return ini > 0 ? txt.slice(txt.indexOf("\n") + 1) : txt;
+  } finally { closeSync(fd); }
+}
+const curto = (v, n) => { const t = String(v ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+function dicaDaFerramenta(nome, ent = {}) {
+  const alvo = ent.file_path || ent.path || ent.notebook_path || ent.pattern || ent.url || ent.query || ent.description || ent.command || ent.prompt || "";
+  return curto(String(alvo).replace(/^.*[\\/](?=[^\\/]+$)/, ""), 70);
+}
+function mensagensDe(arquivo) {
+  const saida = [];
+  for (const linha of lerFim(arquivo).split("\n")) {
+    if (!linha.trim()) continue;
+    let o; try { o = JSON.parse(linha); } catch { continue; }
+    if ((o.type !== "user" && o.type !== "assistant") || o.isSidechain || o.isMeta) continue;
+    const c = o.message?.content;
+    const partes = typeof c === "string" ? [{ type: "text", text: c }] : Array.isArray(c) ? c : [];
+    for (const p of partes) {
+      if (p.type === "text") {
+        const t = String(p.text || "").trim();
+        if (!t || t.startsWith("<")) continue; // comandos internos e avisos do sistema
+        const quem = o.type === "user" ? "voce" : "agente";
+        const ult = saida[saida.length - 1];
+        if (ult && ult.quem === quem && quem === "agente" && ult.tipo === "texto") ult.texto += "\n\n" + t;
+        else saida.push({ quem, tipo: "texto", texto: t.slice(0, 12000), em: o.timestamp || null });
+      } else if (p.type === "tool_use" && o.type === "assistant") {
+        saida.push({ quem: "agente", tipo: "ferramenta", nome: curto(p.name, 40), dica: dicaDaFerramenta(p.name, p.input || {}), em: o.timestamp || null });
+      }
+    }
+  }
+  return saida.slice(-120);
+}
+async function conversaDoAgente(address) {
+  const t = terminais.get(address);
+  if (!t) throw new Error("Esse agente não está mais aberto.");
+  const d = JSON.parse(await rodar(["get", address, "--json"]));
+  const pid = d.foreground?.pid;
+  if (!pid || !(d.status?.app === "claude-code" || /^claude(\.exe)?$/i.test(d.foreground?.name || "")))
+    return { suportado: false, mensagens: [] };
+  let sessao; try { sessao = JSON.parse(readFileSync(join(CLAUDE, "sessions", `${pid}.json`), "utf8")); } catch {}
+  if (!sessao?.sessionId || !/^[0-9a-f-]{8,64}$/i.test(sessao.sessionId)) return { suportado: true, mensagens: [] };
+  const arq = join(CLAUDE, "projects", pastaCodificada(sessao.cwd || d.cwd), `${sessao.sessionId}.jsonl`);
+  if (!existsSync(arq)) return { suportado: true, mensagens: [] };
+  return { suportado: true, mensagens: mensagensDe(arq) };
+}
+
 const acoes = {
+  // ler a conversa do agente (só leitura)
+  async conversa({ address }) { return conversaDoAgente(address); },
   // escolher uma opção numerada de uma pergunta (aperta a tecla do número)
   async opcao({ address, n }) {
     const t = agenteVivo(address);
@@ -289,9 +348,11 @@ const servidor = createServer(async (req, res) => {
     let dados; try { dados = JSON.parse(corpo || "{}"); } catch { res.writeHead(400); return res.end(); }
     if (!ADDR.test(String(dados.address || ""))) { res.writeHead(400); return res.end(); }
     try {
-      await acoes[nome](dados);
+      const r = await acoes[nome](dados);
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      if (nome === "conversa") return res.end(JSON.stringify({ ok: true, dados: r }));
       console.log(`[ponte] ${new Date().toLocaleTimeString()} ${nome} -> ${dados.address}`); // nunca registra o texto
-      res.writeHead(200, { "Content-Type": "application/json" }); res.end('{"ok":true}');
+      res.end('{"ok":true}');
       setTimeout(tirarFoto, 400);
     } catch (e) {
       res.writeHead(409, { "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: false, erro: e.message }));
