@@ -14,23 +14,25 @@ import { createServer } from "node:http";
 import { spawn, execFile } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const PORTA = Number((process.argv.find(a => a.startsWith("--porta=")) || "--porta=47900").split("=")[1]);
 const TOKEN = randomBytes(24).toString("hex");
+// Versão = impressão do próprio arquivo: quando o Bees atualiza, a ponte nova troca a velha.
+const VERSAO = createHash("sha256").update(readFileSync(fileURLToPath(import.meta.url))).digest("hex").slice(0, 12);
 const HC = process.env.HC_BIN || "hc";
 const arg = (nome) => { const a = process.argv.find(x => x.startsWith(`--${nome}=`)); return a ? a.slice(nome.length + 3) : null; };
 const CASA = arg("casa") || join(homedir(), ".config", "bees");
 const ARQ_PONTE = join(CASA, "escritorio-ponte.json");
 
 // O programa do app para "Abrir no Bees": o que veio em --app, o Bees instalado, ou o Herdr.
-function programaDoApp() {
+function programasDoApp() {
   const lista = [arg("app"), process.env.HERDR_APP_BIN,
-    process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "Programs", "bees", "bees.exe")].filter(Boolean);
-  return lista.find(p => existsSync(p)) || "herdr-app";
+    process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "Programs", "bees", "bees.exe")].filter(p => p && existsSync(p));
+  return [...new Set([...lista, "herdr-app"])];
 }
 
 // Janela de app: Edge ou Chrome com --app (sem abas nem barra), senão o navegador padrão.
@@ -222,9 +224,15 @@ const acoes = {
   // mostrar o agente na janela do Herdr/Bees
   async abrir({ address }) {
     if (!agenteVivo(address)) throw new Error("Esse agente não está mais aberto.");
-    await new Promise((ok, falha) => execFile(programaDoApp(), ["do", "agent.focus", "--terminal", address],
-      { timeout: 6000, windowsHide: true }, err => err ? falha(new Error("Não consegui mostrar no app: " + err.message.slice(0, 200))) : ok()));
-    return "ok";
+    let erro = null;
+    for (const prog of programasDoApp()) {
+      try {
+        await new Promise((ok, falha) => execFile(prog, ["do", "agent.focus", "--terminal", address],
+          { timeout: 6000, windowsHide: true }, err => err ? falha(err) : ok()));
+        return "ok";
+      } catch (e) { erro = e; }
+    }
+    throw new Error("Não consegui mostrar no app. Abra o Bees e tente de novo." + (erro ? " (" + String(erro.message).slice(0, 120) + ")" : ""));
   },
 };
 
@@ -235,7 +243,7 @@ function tokenOk(v) {
   return timingSafeEqual(Buffer.from(v), Buffer.from(TOKEN));
 }
 const SEG = {
-  "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'",
+  "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'",
   "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "Cache-Control": "no-store",
 };
 
@@ -247,6 +255,19 @@ const servidor = createServer(async (req, res) => {
   if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", ...SEG });
     return res.end(readFileSync(join(DIR, "index.html")));
+  }
+  // ícone e manifesto: o Edge usa na barra de título e na barra de tarefas (sem código, não têm nada secreto)
+  if (req.method === "GET" && (url.pathname === "/icone.png" || url.pathname === "/icone-512.png")) {
+    res.writeHead(200, { "Content-Type": "image/png", "X-Content-Type-Options": "nosniff", "Cache-Control": "max-age=86400" });
+    return res.end(readFileSync(join(DIR, url.pathname.slice(1))));
+  }
+  if (req.method === "GET" && url.pathname === "/manifest.webmanifest") {
+    res.writeHead(200, { "Content-Type": "application/manifest+json", "X-Content-Type-Options": "nosniff" });
+    return res.end(JSON.stringify({
+      name: "Escritório · Bees", short_name: "Escritório", display: "standalone", start_url: "/",
+      background_color: "#0b0b0d", theme_color: "#0b0b0d",
+      icons: [{ src: "/icone.png", sizes: "256x256", type: "image/png" }, { src: "/icone-512.png", sizes: "512x512", type: "image/png" }],
+    }));
   }
   if (req.method === "GET" && url.pathname === "/api/estado") {
     if (!tokenOk(url.searchParams.get("t"))) { res.writeHead(401); return res.end(); }
@@ -286,15 +307,30 @@ servidor.listen(PORTA, "127.0.0.1", () => {
   console.log("  Só este computador acessa. Feche esta janela para desligar.\n");
   seguirEventos(); tirarFoto();
   // Guarda o código para a próxima vez reabrir esta mesma ponte (pasta do usuário, só ele lê).
-  try { writeFileSync(ARQ_PONTE, JSON.stringify({ porta: PORTA, token: TOKEN, pid: process.pid }), { mode: 0o600 }); }
+  try { writeFileSync(ARQ_PONTE, JSON.stringify({ porta: PORTA, token: TOKEN, pid: process.pid, versao: VERSAO }), { mode: 0o600 }); }
   catch (e) { console.error("[ponte] não guardei o código:", e.message); }
   if (QUER_ABRIR) abrirJanela(`http://127.0.0.1:${PORTA}/?t=${TOKEN}`, COMO_APP);
 });
-servidor.on("error", e => {
+// A ponte antiga é nossa? (o pid ainda é um node; o arquivo pode ter sobrado de outro boot)
+function ehNode(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return Promise.resolve(false);
+  if (process.platform !== "win32") return Promise.resolve(true);
+  return new Promise(ok => execFile("tasklist", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], { windowsHide: true },
+    (err, out) => ok(!err && /"node\.exe"/i.test(out || ""))));
+}
+let tentativas = 0;
+servidor.on("error", async e => {
   if (e.code === "EADDRINUSE") {
-    // Já tem uma ponte ligada: só abre a janela dela.
     let antiga = null;
     try { antiga = JSON.parse(readFileSync(ARQ_PONTE, "utf8")); } catch {}
+    // Ponte de uma versão antiga do Bees: desliga ela e assume a porta.
+    if (antiga?.porta === PORTA && antiga.versao !== VERSAO && tentativas < 6 && await ehNode(antiga.pid)) {
+      tentativas++;
+      try { process.kill(antiga.pid); } catch {}
+      setTimeout(() => servidor.listen(PORTA, "127.0.0.1"), 700);
+      return;
+    }
+    // Já tem uma ponte igual ligada: só abre a janela dela.
     if (QUER_ABRIR && antiga?.porta === PORTA && /^[0-9a-f]{48}$/.test(antiga?.token || "")) {
       abrirJanela(`http://127.0.0.1:${PORTA}/?t=${antiga.token}`, COMO_APP);
       setTimeout(() => process.exit(0), 1500);

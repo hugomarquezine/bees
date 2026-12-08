@@ -168,7 +168,10 @@ if (LIVE) {
 rep("rooms.push({ name, list, anchor: [ox + RW / 2, 0, oy + RD] });", "rooms.push({ name, list, anchor: [ox + RW / 2, WALL, oy] });")
 rep("const w = d.offsetWidth, h = d.offsetHeight, l = sx - w / 2, t = sy + 12;", "const w = d.offsetWidth, h = d.offsetHeight, l = sx - w / 2, t = sy - h - 6;")
 
-rep("<title>Escritório · Bees</title>", "<title>Escritório ao vivo · Bees</title>")
+rep("<title>Escritório · Bees</title>", "<title>Escritório · Bees</title>\n"
+    '<link rel="icon" type="image/png" href="/icone.png">\n'
+    '<link rel="manifest" href="/manifest.webmanifest">\n'
+    '<meta name="theme-color" content="#0b0b0d">')
 
 open(os.path.join(AQUI, "index.html"), "w", encoding="utf-8").write(h)
 print("ok:", len(h), "bytes")
@@ -178,5 +181,6 @@ import shutil
 MOD = os.path.join(AQUI, "..", "defaults", "mods", "escritorio")
 if os.path.isdir(MOD):
     open(os.path.join(MOD, "index.html"), "w", encoding="utf-8").write(h)
-    shutil.copyfile(os.path.join(AQUI, "ponte.mjs"), os.path.join(MOD, "ponte.mjs"))
+    for f in ("ponte.mjs", "icone.png", "icone-512.png"):
+        shutil.copyfile(os.path.join(AQUI, f), os.path.join(MOD, f))
     print("ok: copiado para defaults/mods/escritorio")

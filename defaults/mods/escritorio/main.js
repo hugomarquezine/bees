@@ -42,7 +42,9 @@ export default class Escritorio extends View {
     if (WIN) {
       // Start-Process solta a ponte do Bees (ela continua ligada) e sem janela preta.
       const q = (s) => `'"${s.replace(/'/g, "''")}"'`;
-      const cmd = `Start-Process -FilePath node -WindowStyle Hidden -ArgumentList @(${args.map(q).join(",")})`;
+      // O pai deste PowerShell é o próprio Bees (ou Herdr): a ponte usa ele no "Mostrar no app".
+      const app = `$a = (Get-Process -Id (Get-CimInstance Win32_Process -Filter "ProcessId=$PID").ParentProcessId -ErrorAction SilentlyContinue).Path`;
+      const cmd = `${app}; $x = @(${args.map(q).join(",")}); if ($a) { $x += ('"--app=' + $a + '"') }; Start-Process -FilePath node -WindowStyle Hidden -ArgumentList $x`;
       const r = await exec("powershell", ["-NoProfile", "-NonInteractive", "-Command", cmd], { timeout: 15000 });
       if (r.code !== 0) throw new Error(r.stderr.trim().slice(0, 300) || "Não consegui ligar a ponte.");
     } else {
