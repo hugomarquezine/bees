@@ -1,0 +1,7 @@
+{
+  "place": "none",
+  "overlay": { "kind": "dialog", "width": 640, "height": 580 },
+  "palette": [
+    { "title": "Plantão: rotinas…", "command": "mod.open", "args": { "name": "plantao" }, "words": "plantao plantão rotina rotinas agendar agenda horario cron schedule agy noite" }
+  ]
+}

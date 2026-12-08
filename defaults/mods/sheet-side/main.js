@@ -6,6 +6,7 @@ import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
 import { vigiarSessoes } from "./sessoes.js";
+import { vigiarPlantao } from "./plantao.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 
 export default class SheetSide extends View {
@@ -22,6 +23,8 @@ export default class SheetSide extends View {
     } else if (this.part === "foot" && persist) {
       // Bees fork: keeps agents' conversations across restarts (see sessoes.js).
       this.sessoes = vigiarSessoes(cx);
+      // Bees fork: opens scheduled routines (see plantao.js).
+      this.plantao = vigiarPlantao(cx);
     }
   }
 

@@ -87,6 +87,8 @@ first frame or during GPU recovery it reports an error instead of a PNG.
 | `mods/<name>/` | panels: small JavaScript programs | live (hot reload) |
 | `AGENTS.local.md` | the person's notes on their setup, for agents | never written by Bees |
 | `programs.json` | how programs show (name, icon, tile), on top of the built-in table | live |
+| `plantao.json` | Plantão routines: `{ "rotinas": [{ id, nome, ativa, quando: "todo dia 03:00" or "segunda 08:30", pasta, agente: "agy", tarefa }] }`; at that time Bees opens a tab in the "Plantão" space running `agy -i "<tarefa>"`, never twice while one runs; the "Plantão" screen edits it (`mod.open {name: "plantao"}`) | live (checked every 15 s) |
+| `plantao-estado.json` | when each routine last ran, whether it is running | written by Bees |
 | `icons/` | the shipped program icons | written by Bees (put your own elsewhere) |
 | `frame/` | the app's own screens (welcome, ...) | rewritten by Bees on every start: don't edit, it won't stick |
 | `view.json` | this screen's selected space/tab/pane, zoom, settled tabs, recent spaces and seen attention | written by Bees |
