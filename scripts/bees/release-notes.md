@@ -2,7 +2,7 @@
 
 ### O que o Bees traz
 - **Recepção:** fale com um lugar só. Ela descobre qual agente cuida daquele projeto e passa o pedido, espera se ele estiver ocupado, ou abre um novo (menu +).
-- **Plantão:** rotinas que o Bees abre sozinho na hora marcada, rodando no agy para não gastar seu plano do Claude. Vem com uma checagem noturna de segurança do Supabase, só leitura, desligada até você ligar (menu +).
+- **Plantão:** rotinas que rodam sozinhas. Descreva do seu jeito ("todo dia útil às 7h vê se algum site caiu") e um agente monta a rotina para você aprovar, ajustar conversando ou descartar. Entende horários como "a cada 2h em dias úteis", "segunda e quinta às 9h" e "todo dia 1º". Cada rodada lê o relatório anterior e diz o que mudou; se está tudo certo, fica quieta com um ✓, se acha algo, avisa. Roda no agy para não gastar seu plano do Claude, e o que apaga, publica ou mexe em banco nunca liga sem você aprovar (menu +).
 - **Máquinas:** CPU, memória e disco deste PC e das suas outras máquinas, e o uso do agy (menu +).
 - **Boas-vindas em português ou inglês**, com uma página do que o Bees traz a mais.
 - **Conversas que não se perdem:** se o PC reiniciar, o Bees reabre cada Claude Code no terminal onde estava, na mesma conversa, sozinho. Se você sair do Claude de propósito, ele não reabre.
