@@ -100,6 +100,13 @@ async function atualizarPergunta(t) {
 }
 
 function ehAgente(t) { return t.state === "live" && t.status && t.status.app; }
+// A Recepção (mod recepcao): marcada por ela mesma, ou aberta na pasta <casa>/recepcao.
+const barras = (p) => String(p || "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+const PASTA_RECEPCAO = barras(join(CASA, "recepcao"));
+function ehRecepcao(t) {
+  if (t.labels && t.labels["bees.recepcao"]) return true;
+  return barras(t.cwd) === PASTA_RECEPCAO;
+}
 
 function resumo() {
   const lista = [];
@@ -117,6 +124,7 @@ function resumo() {
       sala: espaco || "Sem espaço",
       aba: aba || "",
       pasta: t.cwd || "",
+      recepcao: ehRecepcao(t),
       pergunta: t.status.state === "blocked" && p ? { texto: p.texto, opcoes: p.opcoes } : null,
     });
   }

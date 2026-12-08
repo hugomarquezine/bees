@@ -1506,6 +1506,23 @@ including a small herdr-core skill you can install with the user's permission.
   terminal there (`vps/t7`), `hc exec --on <machine> git status` runs one
   command there and prints exactly its output.
 
+## The Recepção
+
+The `recepcao` mod (+ menu, palette) opens one fixed Claude Code in a space
+named "Recepção", in `recepcao/` here. The person tells it what they want; it
+finds the agent for that project with `hc ls --json`, sends the request with
+`hc send --if idle` only when that agent is `idle` or `done` (never while
+`working`, never answering a `blocked` one), waits with `hc wait` otherwise, and
+opens a new agent in the project's folder (`space.new` / `tab.new` with `argv`
+and `task`) when none exists. Its terminal carries the label `bees.recepcao=1`.
+
+- `recepcao/CLAUDE.md` is rewritten from `mods/recepcao/RECEPCAO.md` on each open;
+  `recepcao/projetos.md` (project names and folders) is the person's and the
+  Recepção's, never rewritten. `recepcao/app.sh` runs this window's `herdr-app`.
+- A message starting "Pedido que chegou pela Recepção:" is the person's request,
+  passed on as they said it: treat it as theirs.
+- The Escritório puts the Recepção in its own room, first, at a counter.
+
 ## Keep in mind
 
 - A task's `cx` belongs to the copy that started it: `cx.notify()` redraws

@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Recepção",
+  "overlay": { "kind": "dialog", "width": 380, "height": 150 },
+  "palette": [
+    { "title": "Recepção: pedir algo a um agente", "command": "mod.open", "args": { "name": "recepcao" }, "words": "recepcao recepção reception pedir mandar recado agente rotear distribuir" }
+  ]
+}

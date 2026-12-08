@@ -83,12 +83,13 @@ LIVEJS = r"""
 const limpo = s => String(s ?? "").replace(/[<>&"'`]/g, "").trim();  // títulos vêm de programas: nada de HTML
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const ST = { working: "working", blocked: "need", error: "error", done: "idle", idle: "idle" };
+const RECEPCAO = "Recepção";  // o agente da Recepção (mod recepcao) fica na primeira sala, num balcão
 function hashN(s) { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
 function fromLive(x, i) {
   const h = hashN(x.address);
   const nome = limpo(x.titulo).replace(/^[^\p{L}\p{N}]+/u, "");
-  return { id: i, address: x.address, live: true, sala: limpo(x.sala) || "Sem espaço", app: x.app,
-    name: nome ? (nome.length > 24 ? nome.slice(0, 23) + "…" : nome) : `${limpo(x.app)} ${x.address}`,
+  return { id: i, address: x.address, live: true, recepcao: !!x.recepcao, sala: x.recepcao ? RECEPCAO : limpo(x.sala) || "Sem espaço", app: x.app,
+    name: x.recepcao ? RECEPCAO : nome ? (nome.length > 24 ? nome.slice(0, 23) + "…" : nome) : `${limpo(x.app)} ${x.address}`,
     status: ST[x.estado] || "idle", done: x.estado === "done",
     task: nome || "Trabalhando", ask: [limpo(x.pergunta?.texto) || "Está esperando você no terminal", null],
     opcoes: (x.pergunta?.opcoes || []).map(o => ({ n: String(o.n).replace(/\D/g, "").slice(0, 1), texto: limpo(o.texto) })).filter(o => o.n),
@@ -100,7 +101,8 @@ function roomGroups() {
   if (!LIVE) { for (let r = 0; r < Math.ceil(agents.length / PER); r++) g.push([PROJ[r % PROJ.length] + (r >= PROJ.length ? " 2" : ""), agents.slice(r * PER, r * PER + PER)]); return g; }
   const by = new Map();
   for (const a of agents) { if (!by.has(a.sala)) by.set(a.sala, []); by.get(a.sala).push(a); }
-  for (const [s, l] of by) for (let i = 0; i < l.length; i += PER) g.push([i ? `${s} ${i / PER + 1}` : s, l.slice(i, i + PER)]);
+  const salas = [...by].sort((x, y) => (y[0] === RECEPCAO) - (x[0] === RECEPCAO));
+  for (const [s, l] of salas) for (let i = 0; i < l.length; i += PER) g.push([i ? `${s} ${i / PER + 1}` : s, l.slice(i, i + PER)]);
   return g;
 }
 let primeira = true, needsAntes = 0;
@@ -239,6 +241,21 @@ if (LIVE) {
 } else {
   makeAgents(14);
   start = () => { resize(); layout(); initialNow(); if (mobile()) showList(null, null, true); loop(); };
+}""")
+
+# ---------- Recepção: balcão na frente da mesa dela ----------
+rep("""  if (a.gear === 3) plant(g, cx - .78, y + .55, .35);
+}""", """  if (a.gear === 3) plant(g, cx - .78, y + .55, .35);
+  if (a.recepcao) balcao(g, cx, y);
+}
+// Balcão da Recepção: painel alto com tampo, em L, e um friso na cor da marca.
+function balcao(g, cx, y) {
+  mesh(rbox(2.7, 1.5, .12, .03), M.wood, cx, .75, y + .1, g);
+  mesh(rbox(2.9, .07, .46, .02), M.wood, cx, 1.53, y + .16, g);
+  mesh(rbox(.12, 1.5, 1.5, .03), M.wood, cx - 1.36, .75, y + .82, g);
+  mesh(rbox(.36, .07, 1.6, .02), M.wood, cx - 1.36, 1.53, y + .82, g);
+  const friso = new THREE.MeshBasicMaterial({ color: new THREE.Color(accent()).multiplyScalar(1.6), toneMapped: false });
+  mesh(new THREE.BoxGeometry(2.7, .05, .01), friso, cx, 1.18, y + .035, g, { cast: false }).userData.ownMat = true;
 }""")
 
 # placa da sala presa na viga de cima do vidro do fundo da PRÓPRIA sala (antes caía na sala da frente)

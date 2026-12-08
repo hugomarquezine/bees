@@ -87,7 +87,7 @@ export default class NewMenu extends View {
     const startAgent = agent => run("tab.new", { space: space?.id, argv: agent.run });
     const installed = this.agents.filter(a => a.installed);
     const choices = this.failed ? installed : [...installed, ...this.agents.filter(a => !a.installed).slice(0, 2)];
-    return v_flex().min_h(0).w_full().h(Math.min(512, 229 + Math.max(1, choices.length + (this.failed ? 1 : 0)) * 31)).bg(t.popover).p(5).text_size(12.8)
+    return v_flex().min_h(0).w_full().h(Math.min(512, 260 + Math.max(1, choices.length + (this.failed ? 1 : 0)) * 31)).bg(t.popover).p(5).text_size(12.8)
       .id("new-menu").track_focus(this.handle)
       .on_key_down((e) => {
         if (e.modifiers.control || e.modifiers.platform || e.modifiers.alt) return;
@@ -104,6 +104,7 @@ export default class NewMenu extends View {
         .when(this.failed || this.agents.length === 0, el => el.child(div().px(9).py(6).text_color(t.dim).child(this.failed ? "Could not check installed agents" : "Checking installed agents…"))))
       .child(div().h(1).mx(4).my(5).bg(t.border))
       .child(this.row("open-project", svg("mods/workspace-chrome/folder-plus.svg").size(14), "Abrir projeto\u2026", () => run("mod.open", { name: "abrir-projeto" }), shortcut("mod.open:abrir-projeto")))
+      .child(this.row("reception", svg("mods/recepcao/sino.svg").size(14), "Recepção…", () => run("mod.open", { name: "recepcao" }), shortcut("mod.open:recepcao")))
       .child(this.row("open-office", svg("mods/workspace-chrome/hexagon.svg").size(14), "Escrit\u00f3rio\u2026", () => run("mod.open", { name: "escritorio" }), shortcut("mod.open:escritorio")))
       .child(this.row("machines", svg("mods/workspace-chrome/monitor.svg").size(14), "Máquinas…", () => run("mod.open", { name: "maquinas" }), shortcut("mod.open:maquinas")))
       .child(this.row("plantao", svg("mods/workspace-chrome/hexagon.svg").size(14), "Plantão…", () => run("mod.open", { name: "plantao" })))
