@@ -270,6 +270,28 @@
   .reply input:disabled { opacity: .55; }
   .dfoot { display: flex; gap: 8px; }
   .dfoot button { flex: 1; }
+  /* ---- painéis do Bees: Recepção, Plantão, Máquinas ---- */
+  .pnl { display: flex; flex-direction: column; gap: 12px; padding: 4px 2px 12px; }
+  .pdesc { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .pnl > .primary, .pnl > .secondary { align-self: flex-start; }
+  .card { border: 1px solid var(--line); background: var(--panel-2); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .card .ttl { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 14px; }
+  .card .ttl span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .sub { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+  .card .res { font-size: 12.5px; line-height: 1.45; white-space: pre-line; }
+  .card .res.atencao { color: #ffc9b8; }
+  .tag { flex: none; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); }
+  .tag.on { border-color: #4fd1a566; color: #8ee8c6; }
+  .tag.run { border-color: var(--accent); color: var(--text); }
+  .tag.wait { border-color: var(--need); color: #ffb3a1; }
+  .mt { display: flex; flex-direction: column; gap: 5px; }
+  .mt .ln { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); }
+  .mt .ln b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .4s; }
+  .bar i.alto { background: var(--need); }
+  @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+  .grp { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -287,6 +309,12 @@
     <button class="chip" data-f="idle" aria-pressed="false"><span class="mk"><span class="ring"></span></span><b id="nIdle">0</b><span class="w">livres</span></button>
   </div>
   <span class="spacer"></span>
+  <button class="ghost" data-painel="recepcao" aria-pressed="false" aria-controls="panel" aria-label="Recepção: pedir algo a um agente" title="Recepção" hidden>
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 11.5a5 5 0 0 1 10 0M2 11.5h12M8 6.5v-1.5M6.8 5h2.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="lbt">Recepção</span></button>
+  <button class="ghost" data-painel="plantao" aria-pressed="false" aria-controls="panel" aria-label="Plantão: rotinas" title="Plantão" hidden>
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.8V8l2.2 1.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbt">Plantão</span></button>
+  <button class="ghost" data-painel="maquinas" aria-pressed="false" aria-controls="panel" aria-label="Máquinas: CPU, memória, disco e uso" title="Máquinas" hidden>
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 13.5h4M8 11v2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="lbt">Máquinas</span></button>
   <button class="ghost" id="listBtn" aria-pressed="false" aria-controls="panel" aria-label="Todos os agentes">
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="lbt">Todos os agentes</span></button>
   <button class="ghost" id="customBtn" aria-pressed="false" aria-controls="panel" aria-label="Personalizar escritório" title="Personalizar">
@@ -1016,14 +1044,14 @@ const mobile = () => matchMedia("(max-width: 760px)").matches;
 function openPanel(mode, from) {
   if (!panel.classList.contains("open") && from) opener = from;
   panelMode = mode; if (mode !== "detail") panel.classList.remove("chatting"); panel.classList.add("open"); panel.inert = false; document.body.classList.add("panel-open");
-  listBtn.setAttribute("aria-pressed", mode === "list"); customBtn.setAttribute("aria-pressed", mode === "custom");
+  listBtn.setAttribute("aria-pressed", mode === "list"); customBtn.setAttribute("aria-pressed", mode === "custom"); marcarPaineis(mode);
 }
 function focusTitle() { requestAnimationFrame(() => pTitle.focus({ preventScroll: true })); }
 function closePanel() {
   if (mobile()) { if (panelMode !== "list") showList(filter); return; }
   if (!panelMode) return;
   panel.classList.remove("open", "chatting"); panel.inert = true; panelMode = null; selected = null; filter = null; document.body.classList.remove("panel-open");
-  listBtn.setAttribute("aria-pressed", false); customBtn.setAttribute("aria-pressed", false);
+  listBtn.setAttribute("aria-pressed", false); customBtn.setAttribute("aria-pressed", false); marcarPaineis(null);
   syncLabels(false); counts(); applyFilter();
   if (opener && document.contains(opener)) opener.focus(); opener = null;
 }
@@ -1222,6 +1250,7 @@ function aplicar(d) {
     });
   }
   initialNow();
+  if (panelMode === "recepcao" && recepcaoViva()) select(recepcaoViva());  // chamou a Recepção: ela chegou, abre a conversa
   const n = agents.filter(a => a.status === "need").length;
   if (n > needsAntes && !panelMode && innerWidth >= 1100) showList("need", null, true); // abre a lista quando alguém novo precisa de você
   needsAntes = n;
@@ -1323,6 +1352,102 @@ function enviar(a, acao, extra, ok, btn) {
     }
   }).catch(e => { toast(e.message); if (btn) btn.disabled = false; });
 }
+// ---- painéis do Bees dentro do escritório: Recepção, Plantão, Máquinas ----
+const recepcaoViva = () => agents.find(a => a.recepcao);
+function marcarPaineis(mode) {
+  document.querySelectorAll("[data-painel]").forEach(b => b.setAttribute("aria-pressed",
+    mode === b.dataset.painel || (b.dataset.painel === "recepcao" && mode === "detail" && !!selected?.recepcao)));
+}
+function cabecaPainel(titulo) {
+  pTitle.textContent = titulo; selected = null; filter = null;
+  pTabs.className = ""; pTabs.innerHTML = '<button class="secondary back" id="backP"><span aria-hidden="true">←</span> Todos os agentes</button>';
+  backP.onclick = () => showList(null);
+}
+function noBees(nome, msg, btn) {
+  if (btn) btn.disabled = true;
+  return api("painel", { nome }).then(() => toast(msg)).catch(e => toast(e.message)).finally(() => { if (btn) btn.disabled = false; });
+}
+let painelGen = 0;
+function vigiarPainel(mode, carregar, ms) {
+  const g = ++painelGen;
+  const tick = () => {
+    if (g !== painelGen || panelMode !== mode) return;
+    carregar().catch(e => { if (g === painelGen && panelMode === mode && !pBody.querySelector(".card, .mt")) pBody.querySelector(".pnl").insertAdjacentHTML("beforeend", `<p class="lab-note">${esc(e.message)}</p>`); })
+      .finally(() => { if (g === painelGen && panelMode === mode) setTimeout(tick, document.hidden ? ms * 3 : ms); });
+  };
+  tick();
+}
+function quandoRel(ms) {
+  if (!ms) return "";
+  const d = ms - Date.now(), m = Math.round(Math.abs(d) / 60000), h = Math.round(m / 60), dias = Math.round(h / 24);
+  const t = m < 1 ? "agora" : m < 60 ? `${m} min` : h < 36 ? `${h} h` : `${dias} dias`;
+  return t === "agora" ? "agora" : d > 0 ? `em ${t}` : `há ${t}`;
+}
+const gb = n => (n / 1073741824).toFixed(n >= 1073741824 * 100 ? 0 : 1).replace(".", ",") + " GB";
+const pctTxt = x => Math.round(x * 100) + "%";
+const medidor = (rotulo, valor, frac) => `<div class="mt"><div class="ln"><span>${esc(rotulo)}</span><b>${esc(valor)}</b></div>
+  <div class="bar" role="meter" aria-label="${esc(rotulo)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(frac * 100)}"><i class="${frac > .85 ? "alto" : ""}" style="width:${Math.max(0, Math.min(100, frac * 100)).toFixed(1)}%"></i></div></div>`;
+
+function showRecepcao(from) {
+  const r = recepcaoViva();
+  if (r) return select(r, from);
+  openPanel("recepcao", from); cabecaPainel("Recepção");
+  pBody.innerHTML = `<div class="pnl"><p class="pdesc">A Recepção é um agente que recebe o que você precisa e manda cada pedido para o agente certo. Ela senta no balcão da primeira sala, e você conversa com ela por aqui.</p>
+    <button class="primary" id="chamaRec">Chamar a Recepção</button>
+    <p class="lab-note" id="recNota">Ela abre numa aba do Bees e chega ao balcão em alguns segundos.</p></div>`;
+  chamaRec.onclick = () => noBees("recepcao", "Chamando a Recepção…", chamaRec).then(() => { recNota.textContent = "Esperando ela chegar ao balcão…"; });
+  focusTitle();
+}
+const SITUACAO = { ativa: ["Ativa", "on"], pausada: ["Pausada", ""], proposta: ["Esperando você aprovar", "wait"], aprovar: ["Mudou: aprove de novo", "wait"] };
+function cartaoRotina(r) {
+  const [sit, cls] = r.rodando ? ["Rodando agora", "run"] : SITUACAO[r.situacao] || ["", ""];
+  const quando = [r.quando, r.proxima ? `próxima ${quandoRel(r.proxima)}` : ""].filter(Boolean).join(" · ");
+  const res = r.resultado;
+  const ult = res ? `<div class="res ${res.status === "atencao" ? "atencao" : ""}"><b>${res.status === "ok" ? "Tudo certo" : res.status === "atencao" ? "Pediu atenção" : "Não terminou"}</b>${res.quando ? ` · ${quandoRel(res.quando)}` : ""}${res.resumo ? `\n${esc(res.resumo)}` : ""}</div>` : "";
+  return `<div class="card"><div class="ttl"><span>${esc(r.nome)}</span>${sit ? `<span class="tag ${cls}">${sit}</span>` : ""}</div>
+    ${quando ? `<div class="sub">${esc(quando)}${r.agente ? ` · ${esc(r.agente)}` : ""}</div>` : ""}
+    ${r.resumo ? `<div class="sub">${esc(r.resumo)}</div>` : ""}${ult}
+    ${r.aviso ? `<div class="res atencao">${esc(r.aviso)}</div>` : ""}</div>`;
+}
+function showPlantao(from) {
+  openPanel("plantao", from); cabecaPainel("Plantão");
+  pBody.innerHTML = `<div class="pnl"><p class="pdesc">Agentes que trabalham sozinhos na hora marcada e só chamam você quando algo pede atenção.</p>
+    <button class="secondary" id="abrePl">Criar, aprovar ou mudar rotinas…</button><div id="plLista"><p class="lab-note">Carregando as rotinas…</p></div></div>`;
+  abrePl.onclick = () => noBees("plantao", "Abrindo o Plantão no Bees. Lá você descreve a rotina com suas palavras.", abrePl);
+  focusTitle();
+  vigiarPainel("plantao", () => api("plantao", {}).then(({ dados }) => {
+    const el = document.getElementById("plLista"); if (!el || panelMode !== "plantao") return;
+    const html = dados.rotinas.length
+      ? dados.rotinas.map(cartaoRotina).join("")
+      : `<p class="pdesc">Nenhuma rotina ainda. No Plantão do Bees, descreva uma do seu jeito, por exemplo “toda noite confere se os bancos estão fechados e me avisa só se tiver algo aberto”.</p>`;
+    if (el._h !== html) { el.innerHTML = html; el._h = html; el.style.cssText = "display:flex;flex-direction:column;gap:10px"; }
+  }), 15000);
+}
+function showMaquinas(from) {
+  openPanel("maquinas", from); cabecaPainel("Máquinas");
+  pBody.innerHTML = `<div class="pnl"><div id="mqL"><p class="lab-note">Lendo este PC…</p></div>
+    <button class="secondary" id="abreMq">Ver as outras máquinas no Bees…</button>
+    <p class="lab-note">Atualiza sozinho enquanto está aberto. O uso do Claude Code não aparece: ele não guarda os limites no PC.</p></div>`;
+  abreMq.onclick = () => noBees("maquinas", "Abrindo Máquinas no Bees.", abreMq);
+  focusTitle();
+  vigiarPainel("maquinas", () => api("maquinas", {}).then(({ dados: d }) => {
+    const el = document.getElementById("mqL"); if (!el || panelMode !== "maquinas") return;
+    const usada = d.memTotal - d.memLivre;
+    let html = `<div class="card"><div class="ttl"><span>${esc(d.nome)}</span><span class="tag on">Este PC</span></div>
+      ${medidor(`Processador · ${d.nucleos} núcleos`, pctTxt(d.cpu), d.cpu)}
+      ${medidor("Memória", `${gb(usada)} de ${gb(d.memTotal)}`, usada / d.memTotal)}
+      ${d.discos.map(x => medidor(`Disco ${x.nome}`, `${gb(x.livre)} livres`, 1 - x.livre / x.total)).join("")}</div>`;
+    html += `<div class="card"><div class="ttl"><span>Uso das contas</span><span class="tag">agy</span></div>
+      ${d.agy.erro ? `<div class="sub">${esc(d.agy.erro)}</div>` : d.agy.grupos.map(g => `<div class="grp">${esc(g.nome)}</div>` +
+        g.limites.map(l => medidor(l.janela, `${l.livre}% livre${l.renova ? ` · ${l.renova}` : ""}`, 1 - l.livre / 100)).join("")).join("")}</div>`;
+    if (el._h !== html) { el.innerHTML = html; el._h = html; el.style.cssText = "display:flex;flex-direction:column;gap:10px"; }
+  }), 4000);
+}
+const PAINEIS = { recepcao: showRecepcao, plantao: showPlantao, maquinas: showMaquinas };
+document.querySelectorAll("[data-painel]").forEach(b => {
+  b.hidden = !LIVE;
+  b.onclick = () => (b.getAttribute("aria-pressed") === "true") ? closePanel() : PAINEIS[b.dataset.painel](b);
+});
 
 // ================= vida =================
 const born = Date.now();

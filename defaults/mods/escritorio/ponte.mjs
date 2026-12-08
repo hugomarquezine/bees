@@ -13,9 +13,10 @@
 import { createServer } from "node:http";
 import { spawn, execFile } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync, openSync, readSync, closeSync, fstatSync } from "node:fs";
-import { homedir } from "node:os";
+import { statfs } from "node:fs/promises";
+import { homedir, cpus, totalmem, freemem, hostname } from "node:os";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 
 const DIR = dirname(fileURLToPath(import.meta.url));
@@ -301,7 +302,102 @@ const acoes = {
     }
     throw new Error("Não consegui mostrar no app. Abra o Bees e tente de novo." + (erro ? " (" + String(erro.message).slice(0, 120) + ")" : ""));
   },
+  // abrir um painel do Bees (Recepção, Plantão, Máquinas) na janela do app
+  async painel({ nome }) {
+    if (!PAINEIS.has(nome)) throw new Error("Painel desconhecido.");
+    let erro = null;
+    for (const prog of programasDoApp()) {
+      try {
+        await new Promise((ok, falha) => execFile(prog, ["do", "mod.open", "--name", nome],
+          { timeout: 6000, windowsHide: true }, err => err ? falha(err) : ok()));
+        return "ok";
+      } catch (e) { erro = e; }
+    }
+    throw new Error("Não consegui abrir no Bees. Ele está aberto?" + (erro ? " (" + String(erro.message).slice(0, 120) + ")" : ""));
+  },
+  // as rotinas do Plantão, só para ler (criar, aprovar e mudar continua no Bees)
+  async plantao() {
+    const ler = f => { try { return JSON.parse(readFileSync(join(CASA, f), "utf8")); } catch { return null; } };
+    const lista = ler("plantao.json")?.rotinas;
+    const estado = ler("plantao-estado.json")?.rotinas || {};
+    const regras = await regrasDoPlantao();
+    const agora = Date.now();
+    const curto = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+    return {
+      rotinas: (Array.isArray(lista) ? lista : []).slice(0, 60).map(r => {
+        const est = estado[r.id] || {};
+        let quando = curto(r.quando, 80), proxima = null;
+        try {
+          const q = regras?.lerQuando(r.quando);
+          if (q && !q.erro) { quando = curto(regras.descreverQuando(q), 80) || quando; proxima = regras.proximaVez(q, agora) || null; }
+        } catch {}
+        const liberada = regras ? !!regras.liberada(r) : r.proposta !== true;
+        return {
+          id: curto(r.id, 60), nome: curto(r.nome || r.id, 60), resumo: curto(r.resumo, 200), quando, agente: curto(r.agente, 20),
+          situacao: r.proposta === true || !r.aprovacao ? "proposta" : !liberada ? "aprovar" : r.ativa === false ? "pausada" : "ativa",
+          rodando: !!est.rodada, proxima: r.ativa === false || !liberada ? null : proxima,
+          resultado: est.resultado ? { status: curto(est.resultado.status, 20), resumo: curto(est.resultado.resumo, 240), quando: est.resultado.quando || null } : null,
+          aviso: curto(est.aviso, 200) || null,
+        };
+      }),
+    };
+  },
+  // CPU, memória e disco deste PC, mais o uso das contas do agy
+  async maquinas() {
+    const amostra = () => cpus().reduce((s, c) => { const t = Object.values(c.times); s.total += t.reduce((a, b) => a + b, 0); s.idle += c.times.idle; return s; }, { total: 0, idle: 0 });
+    const a = amostra(); await new Promise(ok => setTimeout(ok, 400)); const b = amostra();
+    const cpu = b.total > a.total ? 1 - (b.idle - a.idle) / (b.total - a.total) : 0;
+    const discos = [];
+    const raizes = process.platform === "win32" ? "CDEFGHIJ".split("").map(l => `${l}:\\`).filter(p => existsSync(p)) : ["/"];
+    for (const r of raizes) {
+      try { const s = await statfs(r); const total = s.blocks * s.bsize; if (total > 0) discos.push({ nome: r.replace(/\\$/, ""), total, livre: s.bavail * s.bsize }); } catch {}
+    }
+    return { nome: hostname(), cpu, nucleos: cpus().length, memTotal: totalmem(), memLivre: freemem(), discos, agy: await usoAgy() };
+  },
 };
+const PAINEIS = new Set(["recepcao", "plantao", "maquinas"]);
+const SEM_AGENTE = new Set(["painel", "plantao", "maquinas"]);  // ações que não falam com um agente
+const DEVOLVEM = new Set(["conversa", "plantao", "maquinas"]);   // ações que devolvem dados
+
+// As regras do Plantão (hora, aprovação) são as mesmas do Bees: lê o arquivo dele, sem copiar.
+let regrasCache = null;
+async function regrasDoPlantao() {
+  if (regrasCache) return regrasCache;
+  const arq = join(CASA, "mods", "sheet-side", "plantao-regras.js");
+  if (!existsSync(arq)) return null;
+  try { regrasCache = await import(pathToFileURL(arq).href); } catch { return null; }
+  return regrasCache;
+}
+
+// Quando o limite renova: "renova em 3 h". Data vazia ou de 1970 (sem uso) não aparece.
+function renovaEm(iso) {
+  const t = Date.parse(iso || "");
+  if (!Number.isFinite(t) || t < Date.UTC(2000, 0, 1)) return "";
+  const min = Math.round((t - Date.now()) / 60000);
+  if (min <= 0) return "renova já";
+  if (min < 60) return `renova em ${min} min`;
+  const h = Math.round(min / 60);
+  return h < 48 ? `renova em ${h} h` : `renova em ${Math.round(h / 24)} dias`;
+}
+// `agy usage`: linhas "grupo<TAB>limite<TAB>88%<TAB>quando renova". Muda devagar: guarda 2 min.
+let agyCache = null, agyEm = 0;
+function usoAgy() {
+  if (agyCache && Date.now() - agyEm < 120000) return Promise.resolve(agyCache);
+  return new Promise(ok => execFile("agy", ["usage"], { timeout: 30000, windowsHide: true, shell: process.platform === "win32" }, (err, out) => {
+    if (err) { agyCache = { erro: /not recognized|ENOENT|não é reconhecido/i.test(String(err.message)) ? "O agy não está instalado neste PC." : "O agy não devolveu o uso agora." }; agyEm = Date.now(); return ok(agyCache); }
+    const grupos = [];
+    for (const linha of String(out).split(/\r?\n/)) {
+      const [g, rot, livre, renova] = linha.split("\t").map(s => s?.trim());
+      if (!g || !rot || !/%$/.test(livre ?? "")) continue;
+      const nome = g.replace(/^Claude and GPT models$/i, "Modelos Claude e GPT").replace(/^Gemini Models$/i, "Modelos Gemini");
+      const janela = /five\s*hour/i.test(rot) ? "5 horas" : /week/i.test(rot) ? "Semana" : rot.slice(0, 30);
+      let x = grupos.find(y => y.nome === nome);
+      if (!x) grupos.push(x = { nome, limites: [] });
+      x.limites.push({ janela, livre: Number(livre.replace("%", "")), renova: renovaEm(renova) });
+    }
+    agyCache = grupos.length ? { grupos } : { erro: "O agy não devolveu o uso agora." }; agyEm = Date.now(); ok(agyCache);
+  }));
+}
 
 // ---------------- servidor ----------------
 const HOSTS = new Set([`127.0.0.1:${PORTA}`, `localhost:${PORTA}`]);
@@ -354,12 +450,12 @@ const servidor = createServer(async (req, res) => {
     let corpo = "";
     for await (const c of req) { corpo += c; if (corpo.length > 8000) { res.writeHead(413); return res.end(); } }
     let dados; try { dados = JSON.parse(corpo || "{}"); } catch { res.writeHead(400); return res.end(); }
-    if (!ADDR.test(String(dados.address || ""))) { res.writeHead(400); return res.end(); }
+    if (!SEM_AGENTE.has(nome) && !ADDR.test(String(dados.address || ""))) { res.writeHead(400); return res.end(); }
     try {
       const r = await acoes[nome](dados);
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-      if (nome === "conversa") return res.end(JSON.stringify({ ok: true, dados: r }));
-      console.log(`[ponte] ${new Date().toLocaleTimeString()} ${nome} -> ${dados.address}`); // nunca registra o texto
+      if (DEVOLVEM.has(nome)) return res.end(JSON.stringify({ ok: true, dados: r }));
+      console.log(`[ponte] ${new Date().toLocaleTimeString()} ${nome} -> ${dados.address || dados.nome}`); // nunca registra o texto
       res.end('{"ok":true}');
       setTimeout(tirarFoto, 400);
     } catch (e) {
