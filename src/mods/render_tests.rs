@@ -1542,19 +1542,25 @@ fn local_state_and_overlay_initial_descriptions(cx: &mut TestAppContext) {
     cx.update(herdr_shell::init);
     let start = Instant::now();
     let staged = Staged::new();
-    for page in 1..=4 {
-        let tree = describe(
-            cx,
-            &staged,
-            "frame/welcome",
-            true,
-            props(),
-            updates("current", "current"),
-            Some(&format!("this.page = {page};")),
-        )
-        .unwrap();
-        let expected = ["Bees runs your terminals in the background", "Add your other machines", "Choose your panels", "Make it yours"][page - 1];
-        assert!(tree.contains(expected), "welcome page {page}: {tree}");
+    for (lang, titles) in [
+        ("en", ["Bees runs your terminals in the background", "What Bees adds", "Add your other machines", "Choose your panels", "Make it yours"]),
+        // ASCII prefixes: the tree may escape accented letters.
+        ("pt", ["O Bees roda seus terminais", "O que o Bees traz a mais", "Adicione suas outras", "Escolha seus pain", "Deixe do seu jeito"]),
+    ] {
+        for page in 1..=5 {
+            let tree = describe(
+                cx,
+                &staged,
+                "frame/welcome",
+                true,
+                props(),
+                updates("current", "current"),
+                Some(&format!("this.page = {page}; this.lang = \"{lang}\";")),
+            )
+            .unwrap();
+            let expected = titles[page - 1];
+            assert!(tree.contains(expected), "welcome page {page} ({lang}): {tree}");
+        }
     }
     for setup in ["", "this.sent = true;", "this.error = 'Fixture error';"] {
         let tree = describe(
