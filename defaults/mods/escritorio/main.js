@@ -8,9 +8,10 @@
 import { View, div } from "gpui-kit";
 import { v_flex } from "gpui-base";
 import { appHome, checking, closeOverlay, exec, props, theme } from "herdr";
+import os from "os";
 
-const WIN = /^[A-Za-z]:[\/]/.test(appHome());
-const sep = WIN ? "\\" : "/";
+// O sistema diz "windows" (não "win32"); o formato da pasta não serve para decidir.
+const isWindows = () => /^win/i.test(os.platform());
 
 export default class Escritorio extends View {
   init(_props, cx) {
@@ -34,8 +35,9 @@ export default class Escritorio extends View {
   async launch() {
     try { await exec("node", ["-v"], { timeout: 8000 }); }
     catch { throw new Error("O escritório precisa do Node.js. Instale em nodejs.org e tente de novo."); }
+    const WIN = isWindows();
     const home = appHome();
-    const ponte = [home, "mods", "escritorio", "ponte.mjs"].join(sep);
+    const ponte = [home, "mods", "escritorio", "ponte.mjs"].join(WIN ? "\\" : "/");
     const args = [ponte, "--janela", `--casa=${home}`];
     if (WIN) {
       // Start-Process solta a ponte do Bees (ela continua ligada) e sem janela preta.
