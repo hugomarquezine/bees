@@ -87,8 +87,9 @@ first frame or during GPU recovery it reports an error instead of a PNG.
 | `mods/<name>/` | panels: small JavaScript programs | live (hot reload) |
 | `AGENTS.local.md` | the person's notes on their setup, for agents | never written by Bees |
 | `programs.json` | how programs show (name, icon, tile), on top of the built-in table | live |
-| `plantao.json` | Plantão routines: `{ "rotinas": [{ id, nome, ativa, quando: "todo dia 03:00" or "segunda 08:30", pasta, agente: "agy", tarefa }] }`; at that time Bees opens a tab in the "Plantão" space running `agy -i "<tarefa>"`, never twice while one runs; the "Plantão" screen edits it (`mod.open {name: "plantao"}`) | live (checked every 15 s) |
-| `plantao-estado.json` | when each routine last ran, whether it is running | written by Bees |
+| `plantao.json` | Plantão routines: `{ "rotinas": [{ id, nome, resumo, quando, pasta, agente, modo, entrega, maxMinutos, tarefa, proposta, ativa, aprovacao }] }`. `quando` is Portuguese: `todo dia 9h e 18h`, `dias úteis 08:00`, `fim de semana 10h`, `segunda e quinta às 9h`, `dia 15 às 10h`, `a cada 2h em dias úteis`, `a cada hora entre 9h e 18h`. To add one, follow `mods/plantao/MONTAR.md`: write it with `"proposta": true, "ativa": false` and never write `aprovacao` (only the Plantão screen does, when the person approves; a routine whose task, folder or agent changed after approval doesn't run). The screen: `mod.open {name: "plantao"}` | live (checked every 15 s) |
+| `plantao/<id>/` | each run: `rodada.md` (the brief the agent gets: task, previous report, where to write) and the last 30 reports `<AAAA-MM-DD-HHMM>.md`, whose first line is `STATUS: ok` or `STATUS: atencao`, then a 3-line summary. ok: the tab closes quietly; atencao: a toast; no report by `maxMinutos` (default 30): killed, "não terminou" | written by the routine's agent |
+| `plantao-estado.json` | per routine: last run, the run in progress, last result (`resultado: {status, resumo, quando, relatorio}`) | written by Bees |
 | `icons/` | the shipped program icons | written by Bees (put your own elsewhere) |
 | `frame/` | the app's own screens (welcome, ...) | rewritten by Bees on every start: don't edit, it won't stick |
 | `view.json` | this screen's selected space/tab/pane, zoom, settled tabs, recent spaces and seen attention | written by Bees |
