@@ -5,6 +5,7 @@ import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme,
 import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
+import { vigiarSessoes } from "./sessoes.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 
 export default class SheetSide extends View {
@@ -18,6 +19,9 @@ export default class SheetSide extends View {
       this.scroll = ScrollHandle.new();
     } else if (this.part === "agents") {
       this.agents = new AgentList(cx, persist);
+    } else if (this.part === "foot" && persist) {
+      // Bees fork: keeps agents' conversations across restarts (see sessoes.js).
+      this.sessoes = vigiarSessoes(cx);
     }
   }
 
