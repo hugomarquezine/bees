@@ -156,15 +156,17 @@ function resumo() {
       estado: pend ? "blocked" : t.status.state,  // working | blocked | done | idle | error
       desde: t.status_ms || null,
       titulo: t.title || "",
-      sala: espaco || "Sem espaço",
+      nome: nomeDe(t),
+      espaco: espaco || "",
+      sala: salaDe(t, espaco),
       aba: aba || "",
       pasta: t.cwd || "",
       recepcao: ehRecepcao(t),
       pergunta: (pend || t.status.state === "blocked") && p ? { texto: p.texto, opcoes: p.opcoes, livre: p.livre || null, sugerida: p.sugerida || null } : null,
     });
   }
-  lista.sort((a, b) => a.sala.localeCompare(b.sala) || a.address.localeCompare(b.address, undefined, { numeric: true }));
-  return { versao, agentes: lista, em: Date.now() };
+  lista.sort((a, b) => a.sala.localeCompare(b.sala) || a.nome.localeCompare(b.nome) || a.address.localeCompare(b.address, undefined, { numeric: true }));
+  return { versao, agentes: lista, setores: equipe.setores, em: Date.now() };
 }
 
 function avisarClientes() {
@@ -548,9 +550,132 @@ acoes.plantaoMudar = async ({ id, acao }) => {
   return { msg };
 };
 
+// ---------------- Equipe: nomes, setores e o grupo ----------------
+// Cada agente ganha um nome de gente, que fica com a pasta e a aba dele. Todo mundo
+// trabalha junto no "Escritório"; um setor (ex.: Segurança) só existe se você criar.
+const ARQ_EQUIPE = join(CASA, "escritorio-equipe.json");
+const NOMES = ["Lia", "Bento", "Nina", "Caio", "Iara", "Davi", "Luna", "Theo", "Maya", "Otto", "Clara", "Rui", "Bia", "Leo",
+  "Duda", "Gael", "Ana", "Enzo", "Sofia", "Tito", "Malu", "Joca", "Vera", "Nico", "Zoe", "Ravi", "Lara", "Ivo"];
+const ESCRITORIO = "Escritório";
+function lerEquipe() {
+  try {
+    const d = JSON.parse(readFileSync(ARQ_EQUIPE, "utf8"));
+    return { nomes: d.nomes && typeof d.nomes === "object" ? d.nomes : {}, setores: Array.isArray(d.setores) ? d.setores.filter(s => typeof s === "string") : [],
+      membros: d.membros && typeof d.membros === "object" ? d.membros : {} };
+  } catch { return { nomes: {}, setores: [], membros: {} }; }
+}
+let equipe = lerEquipe();
+const gravarEquipe = () => writeFileSync(ARQ_EQUIPE, JSON.stringify(equipe, null, 2) + "\n");
+const nomeLimpo = (v, n = 24) => String(v ?? "").replace(/[\u0000-\u001f<>"`]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
+function chaveDe(t) {
+  const aba = ((t.labels && t.labels.where) || t.where || "").split(" / ")[1] || "";
+  return `${barras(t.cwd) || "?"}|${aba}`;
+}
+function nomeDe(t) {
+  if (ehRecepcao(t)) return "Recepção";
+  const k = chaveDe(t);
+  if (equipe.nomes[k]) return equipe.nomes[k];
+  const usados = new Set(Object.values(equipe.nomes));
+  const nome = NOMES.find(n => !usados.has(n)) || `${NOMES[usados.size % NOMES.length]} ${Math.floor(usados.size / NOMES.length) + 1}`;
+  equipe.nomes[k] = nome;
+  try { gravarEquipe(); } catch {}
+  return nome;
+}
+function salaDe(t, espaco) {
+  if (ehRecepcao(t)) return "Recepção";
+  if (espaco === "Plantão") return "Plantão";
+  const s = equipe.membros[chaveDe(t)];
+  return s && equipe.setores.includes(s) ? s : ESCRITORIO;
+}
+function equipePublica() { return { setores: equipe.setores }; }
+const cacheGrupo = new Map();  // arquivo da conversa -> mensagens (só relê quando muda)
+Object.assign(acoes, {
+  async renomear({ address, nome }) {
+    const t = agenteVivo(address); if (!t) throw new Error("Esse agente não está mais aberto.");
+    if (ehRecepcao(t)) throw new Error("A Recepção fica com esse nome.");
+    nome = nomeLimpo(nome);
+    if (!nome) throw new Error("Escreva um nome.");
+    const k = chaveDe(t);
+    if (Object.entries(equipe.nomes).some(([c, n]) => c !== k && n.toLowerCase() === nome.toLowerCase())) throw new Error(`Já tem alguém chamado ${nome}.`);
+    equipe.nomes[k] = nome; gravarEquipe(); avisarClientes();
+    return "ok";
+  },
+  async mudarSetor({ address, setor }) {
+    const t = agenteVivo(address); if (!t) throw new Error("Esse agente não está mais aberto.");
+    if (ehRecepcao(t)) throw new Error("A Recepção fica na recepção.");
+    setor = nomeLimpo(setor);
+    const k = chaveDe(t);
+    if (!setor || setor === ESCRITORIO) delete equipe.membros[k];
+    else {
+      if (["recepção", "plantão"].includes(setor.toLowerCase())) throw new Error("Esse nome já é de uma sala do Bees.");
+      if (!equipe.setores.includes(setor)) { if (equipe.setores.length >= 12) throw new Error("Já são 12 setores. Apague um antes."); equipe.setores.push(setor); }
+      equipe.membros[k] = setor;
+    }
+    gravarEquipe(); avisarClientes();
+    return "ok";
+  },
+  async apagarSetor({ setor }) {
+    setor = nomeLimpo(setor);
+    equipe.setores = equipe.setores.filter(s => s !== setor);
+    for (const [k, s] of Object.entries(equipe.membros)) if (s === setor) delete equipe.membros[k];
+    gravarEquipe(); avisarClientes();
+    return { setores: equipe.setores };
+  },
+  // O grupo: o que cada agente disse (só as falas, sem os passos), na ordem do tempo.
+  async grupo() {
+    const itens = [];
+    for (const t of [...terminais.values()]) {
+      if (!ehAgente(t) || t.status.app !== "claude-code") continue;
+      let arq; try { arq = await arquivoDaConversa(t.address); } catch { continue; }
+      if (!arq) continue;
+      const quem = nomeDe(t);
+      let mensagens;
+      try {
+        const st = statSync(arq), c = cacheGrupo.get(arq);
+        if (c && c.mtime === st.mtimeMs && c.size === st.size) mensagens = c.mensagens;
+        else { mensagens = mensagensDe(arq).mensagens; cacheGrupo.set(arq, { mtime: st.mtimeMs, size: st.size, mensagens }); }
+      } catch { continue; }
+      for (const m of mensagens.filter(m => m.tipo === "texto").slice(-14))
+      {
+        // O recado que a Recepção passou chega como se fosse seu: mostra de onde veio.
+        const daRecepcao = m.quem === "voce" && /^Pedido que chegou pela Recepção:\s*/i.test(m.texto);
+        itens.push({ address: t.address, nome: quem, voce: m.quem === "voce" && !daRecepcao, recepcao: daRecepcao,
+          texto: (daRecepcao ? m.texto.replace(/^Pedido que chegou pela Recepção:\s*/i, "") : m.texto).slice(0, 1500), em: m.em });
+      }
+    }
+    itens.sort((a, b) => String(a.em || "").localeCompare(String(b.em || "")));
+    return { mensagens: itens.slice(-90) };
+  },
+  // Falar no grupo: "@Nome ..." vai direto para essa pessoa; o resto vai para a Recepção, que distribui.
+  async grupoEnviar({ texto }) {
+    texto = String(texto || "").trim();
+    if (!texto || texto.length > 2000) throw new Error("Mensagem vazia ou longa demais.");
+    const vivos = [...terminais.values()].filter(ehAgente);
+    const m = texto.match(/^@([\p{L}\p{N}]+(?: \d+)?)[\s,:]+([\s\S]+)$/u);
+    if (m) {
+      const alvo = vivos.find(t => nomeDe(t).toLowerCase() === m[1].toLowerCase());
+      if (!alvo) throw new Error(`Não achei ninguém chamado ${m[1]} no escritório.`);
+      await acoes.texto({ address: alvo.address, texto: m[2].trim() });
+      setTimeout(tirarFoto, 400);
+      return { para: nomeDe(alvo) };
+    }
+    let rec = vivos.find(ehRecepcao);
+    if (!rec) {
+      await acoes.painel({ nome: "recepcao" });
+      for (let i = 0; i < 40 && !rec; i++) { await new Promise(ok => setTimeout(ok, 1000)); await tirarFoto(); rec = [...terminais.values()].filter(ehAgente).find(ehRecepcao); }
+      if (!rec) throw new Error("Chamei a Recepção, mas ela ainda não abriu. Tente de novo em instantes.");
+      for (let i = 0; i < 20 && rec.status.state === "working"; i++) { await new Promise(ok => setTimeout(ok, 1000)); await tirarFoto(); rec = terminais.get(rec.address) || rec; }
+    }
+    if (rec.status.state === "blocked" || pendentes.has(rec.address)) throw new Error("A Recepção está esperando uma resposta sua. Responda a ela e mande de novo.");
+    await acoes.texto({ address: rec.address, texto: `(no grupo) ${texto}` });
+    setTimeout(tirarFoto, 400);
+    return { para: "Recepção" };
+  },
+});
+
 const PAINEIS = new Set(["recepcao", "plantao", "maquinas"]);
-const SEM_AGENTE = new Set(["painel", "plantao", "maquinas", "plantaoMontar", "plantaoMudar"]);  // ações que não falam com um agente
-const DEVOLVEM = new Set(["conversa", "plantao", "maquinas", "plantaoMontar", "plantaoMudar"]);   // ações que devolvem dados
+const SEM_AGENTE = new Set(["painel", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar"]);  // ações que não falam com um agente
+const DEVOLVEM = new Set(["conversa", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar"]);   // ações que devolvem dados
 
 // As regras do Plantão (hora, aprovação) são as mesmas do Bees: lê o arquivo dele, sem copiar.
 let regrasCache = null;
