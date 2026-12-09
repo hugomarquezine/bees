@@ -98,7 +98,17 @@ num recado só.
 ## 5. Ninguém cuida desse projeto: abrir um agente
 
 1. Ache a pasta do projeto: `projetos.md`, os spaces abertos (`sh ./app.sh ls`) ou as pastas
-   que a pessoa costuma usar. Não achou com certeza? Pergunte a pasta.
+   que a pessoa costuma usar. Não achou com certeza? Pergunte com a ferramenta AskUserQuestion
+   (a pessoa responde com um clique, até pelo Escritório), no máximo 3 opções:
+   - **primeiro, uma pasta nova para o assunto**, ao lado dos projetos que ela já tem (a pasta
+     que contém a maioria das pastas em `projetos.md` e nos spaces), com um nome curto do
+     assunto: ex. `D:\Projetos\posicionamento-digital`. Diga na descrição que você cria a pasta;
+     se ela escolher, crie com `mkdir` antes de abrir o agente;
+   - depois, um projeto existente que talvez sirva, se houver um parecido.
+
+   **Nunca abra um agente na pasta pessoal (`~`, `C:\Users\<nome>`) nem na raiz de um disco**,
+   mesmo que a pessoa diga "pode ser em qualquer lugar": isso mistura o trabalho com os
+   arquivos dela. Nesse caso use a pasta nova sugerida.
 2. Já existe um space dessa pasta (só sem agente livre)? Abra uma aba nova nele, já com o pedido:
 
    ```sh

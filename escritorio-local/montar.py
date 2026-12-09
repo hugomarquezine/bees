@@ -27,14 +27,16 @@ CSS = """
   .opts button { display: flex; align-items: flex-start; gap: 6px; height: auto; padding-top: 9px; padding-bottom: 9px; }
   .opts button > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .opts .odesc { font-size: 12px; font-weight: 400; opacity: .75; }
-  .ask .big { white-space: pre-wrap; }
+  .ask .big { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .detail.comchat .ask { flex: none; max-height: 58vh; overflow: auto; scrollbar-width: thin; }
+  .opts .odesc { overflow-wrap: anywhere; }
   /* ---- chat com o agente ---- */
   aside.chatting { width: min(420px, calc(100vw - 36px)); }
   aside.chatting .body { mask-image: none; padding-bottom: 12px; }
   .detail.comchat { gap: 12px; height: 100%; }
   .dhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 13px; }
   .dhead .sala { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chat { flex: 1; min-height: 200px; max-height: calc(100vh - 380px); overflow: auto; display: flex; flex-direction: column; gap: 8px;
+  .chat { flex: 1; min-height: 90px; max-height: calc(100vh - 380px); overflow: auto; display: flex; flex-direction: column; gap: 8px;
     padding: 12px 10px; margin: 0 -6px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
     scrollbar-width: thin; scrollbar-color: #2a3142 transparent; overscroll-behavior: contain; }
   .msg { max-width: 88%; padding: 8px 11px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -262,7 +264,7 @@ function enviar(a, acao, extra, ok, btn) {
   if (btn) btn.disabled = true;
   api(acao, { address: a.address, ...extra }).then(() => {
     toast(ok); setNow(`Você respondeu <b>${esc(a.name)}</b>`);
-    if (acao === "opcao" || acao === "livre") { const next = agents.find(x => x.status === "need" && x !== a); if (next) select(next); else showList(null); }
+    if (acao === "opcao" || acao === "livre") { const next = agents.find(x => x.status === "need" && x !== a); if (next) select(next); else { select(a); setTimeout(() => lerChatJa(a.address), 900); } }
     else {
       const i = document.getElementById("replyI"); if (i) i.value = ""; if (btn) btn.disabled = false;
       const c = conversas.get(a.address);

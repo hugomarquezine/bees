@@ -31,7 +31,7 @@ Pode editar à vontade: o Bees nunca reescreve este arquivo.
 
 const PERMISSOES = {
   permissions: {
-    allow: ["Bash(hc:*)", "Bash(sh ./app.sh:*)", "Bash(./app.sh:*)", "Edit(./projetos.md)", "Write(./projetos.md)"],
+    allow: ["Bash(hc:*)", "Bash(sh ./app.sh:*)", "Bash(./app.sh:*)", "Bash(mkdir:*)", "Edit(./projetos.md)", "Write(./projetos.md)"],
   },
 };
 
