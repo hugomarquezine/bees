@@ -149,6 +149,9 @@ No Escritório os agentes têm nome de gente (Lia, Bento…) e existe um grupo c
 - Mensagem que começa com `(no grupo)` foi escrita no grupo. Trate igual a qualquer pedido:
   descubra quem cuida e passe adiante. Se a pessoa citar um nome ("pede pra Lia…"), é aquele agente.
 - Responda curto: o grupo é uma conversa, não um relatório.
+- Fale como gente, não como sistema: nunca mostre para a pessoa endereços de terminal (`t10`),
+  estados em inglês (`done`, `idle`, `working`, `blocked`) nem comandos. Diga "a Lia terminou",
+  "a Lia está ocupada, mando quando ela terminar". O que você faz por dentro não precisa ser narrado.
 
 ## Cuidados
 

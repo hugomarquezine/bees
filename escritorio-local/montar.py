@@ -91,6 +91,11 @@ CSS = """
   .quem { display: flex; flex-wrap: wrap; gap: 5px; }
   .chipn { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 13px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
   .chipn:hover { border-color: var(--line-strong); } .chipn i { width: 7px; height: 7px; border-radius: 50%; }
+  body.panel-open:has(aside.chatting) .zoom { transform: translateX(calc(-1 * min(420px, 100vw - 36px) - 14px)); }
+  .empty:has(.vazio) { place-items: end center; padding-bottom: 72px; }
+  .empty .vazio { max-width: 380px; padding: 20px 20px 16px; border-radius: 16px; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); box-shadow: 0 18px 50px #0008; backdrop-filter: blur(8px); align-items: stretch; text-align: left; pointer-events: auto; }
+  .empty .vazio strong { font-size: 16px; }
+  .empty .vazio .reply { width: 100%; }
   .lista { display: flex; flex-direction: column; gap: 10px; }
   .card.prop { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
   .card .sub.fg { color: var(--text); }
@@ -149,6 +154,9 @@ rep("if (!agents.length || Date.now() - born < 14000) return;", "if (LIVE || !ag
 
 # nome trocado (renomear) também redesenha a etiqueta da mesa
 rep("    const sig = a.status + a.ask[0] + (selected === a);", "    const sig = a.status + a.ask[0] + a.name + (selected === a);")
+# Esc numa caixa de texto grande (nova rotina) só tira o foco, igual aos campos: não fecha o painel com o texto
+rep('  if (e.target.tagName === "INPUT") { if (e.key === "Escape") e.target.blur(); return; }',
+    '  if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) { if (e.key === "Escape") e.target.blur(); return; }')
 # Personalizar: no modo ao vivo não tem "quantos agentes" de mentira
 m = re.search(r'    <div class="sep"></div>\n    <div class="field"><span class="lab">Só neste protótipo</span>.*?Sortear estados</button></div>`;', h, re.S)
 assert m, "bloco do protótipo no Personalizar"
@@ -175,11 +183,13 @@ function fromLive(x, i) {
       .filter(o => o.n && !/^(type something|chat about this)\.?$/i.test(o.texto)),
     livre: /^[1-9]$/.test(String(x.pergunta?.livre || "")) ? String(x.pergunta.livre) : null,
     sugerida: /^[1-9]$/.test(String(x.pergunta?.sugerida || "")) ? String(x.pergunta.sugerida) : "1",
+    recado: x.recado && /^[A-Za-z0-9_/-]{1,40}$/.test(x.recado.de) ? { de: x.recado.de, em: Number(x.recado.em) || 0 } : null,
     err: ["Parou com erro", "Abrir no app", "", false],
     hair: HAIR[h % HAIR.length], skin: SKIN[(h >> 3) % SKIN.length], shirt: SHIRT[(h >> 5) % SHIRT.length], style: h % 3, gear: (h >> 2) % 4 };
 }
 function roomGroups() {
   const g = [];
+  if (LIVE && !agents.length) return [["Escritório", []]];  // vazio: a sala fica, esperando gente
   if (!LIVE) { for (let r = 0; r < Math.ceil(agents.length / PER); r++) g.push([PROJ[r % PROJ.length] + (r >= PROJ.length ? " 2" : ""), agents.slice(r * PER, r * PER + PER)]); return g; }
   const by = new Map();
   for (const a of agents) { if (!by.has(a.sala)) by.set(a.sala, []); by.get(a.sala).push(a); }
@@ -210,6 +220,10 @@ function aplicar(d) {
   initialNow();
   if (panelMode === "recepcao" && recepcaoViva()) select(recepcaoViva());
   if (panelMode === "grupo") pintarGrupo();
+  for (const a of agents) if (a.recado && recadosVistos.get(a.address) !== a.recado.em) {
+    recadosVistos.set(a.address, a.recado.em);
+    voar(agents.find(x => x.address === a.recado.de), a);
+  }
   if (esperandoAgente) { const m = agents.find(a => a.address === esperandoAgente); if (m) { esperandoAgente = null; select(m); } }  // chamou a Recepção: ela chegou, abre a conversa
   const n = agents.filter(a => a.status === "need").length;
   if (n > needsAntes && !panelMode && innerWidth >= 1100) showList("need", null, true); // abre a lista quando alguém novo precisa de você
@@ -370,12 +384,13 @@ let esperandoAgente = null;  // o montador abriu: quando ele aparecer, abre a co
 function cartaoRotina(r) {
   const [sit, cls] = r.rodando ? ["Rodando agora", "run"] : SITUACAO[r.situacao] || ["", ""];
   const paraAprovar = r.situacao === "proposta" || r.situacao === "aprovar";
+  const ligarAprova = r.situacao === "pausada" && !r.liberada;  // ligar uma rotina nunca aprovada é aprová-la
   const res = r.resultado;
   const ult = res ? `<div class="res ${res.status === "atencao" ? "atencao" : ""}"><b>${res.status === "ok" ? "Tudo certo" : res.status === "atencao" ? "Pediu atenção" : "Não terminou"}</b>${res.quando ? ` · ${quandoRel(res.quando)}` : ""}${res.resumo ? `\n${esc(res.resumo)}` : ""}</div>` : "";
   const quando = [r.entendi ? r.quando : `“${r.quando}” (não entendi este horário)`, !paraAprovar && r.proxima ? `próxima ${quandoRel(r.proxima)}` : ""].filter(Boolean).join(" · ");
   const risco = r.cuidado || (r.sensivel ? "A tarefa fala em apagar, publicar, deploy ou banco. Leia antes de aprovar." : "");
   const aberta = pl.abertas.has(r.id), conf = k => pl.confirmar === `${k}:${r.id}`;
-  const det = paraAprovar ? `<dl class="det">
+  const det = paraAprovar || ligarAprova ? `<dl class="det">
       <dt>Quando</dt><dd>${esc(r.quando)}</dd><dt>Pasta</dt><dd>${esc(r.pasta || "não definida")}</dd>
       <dt>Entrega</dt><dd>${esc(r.entrega || "não definida")}</dd>
       <dt>Limite</dt><dd>${r.maxMinutos} min · ${esc(r.agente || "agy")}${r.modo === "auto" ? " · roda comandos sem perguntar" : ""}</dd></dl>` : "";
@@ -384,14 +399,15 @@ function cartaoRotina(r) {
        <button class="secondary" data-pl="ajustar" data-id="${esc(r.id)}">Ajustar</button>
        <button class="secondary" data-pl="tarefa" data-id="${esc(r.id)}">${aberta ? "Esconder tarefa" : "Ver tarefa"}</button>
        <span class="sp"></span><button class="secondary danger" data-pl="descartar" data-id="${esc(r.id)}">${conf("descartar") ? (r.ajuste ? "Voltar à versão de antes" : "Confirmar descartar") : "Descartar"}</button>`
-    : `<button class="secondary" data-pl="rodar" data-id="${esc(r.id)}"${r.rodando ? " disabled" : ""}>Rodar agora</button>
-       <button class="secondary" data-pl="${r.situacao === "pausada" ? "ativar" : "pausar"}" data-id="${esc(r.id)}">${r.situacao === "pausada" ? "Ativar" : "Pausar"}</button>
+    : `${ligarAprova ? "" : `<button class="secondary" data-pl="rodar" data-id="${esc(r.id)}"${r.rodando ? " disabled" : ""}>Rodar agora</button>`}
+       <button class="${ligarAprova ? "primary" : "secondary"}" data-pl="${r.situacao === "pausada" ? "ativar" : "pausar"}" data-id="${esc(r.id)}">${r.situacao === "pausada" ? (ligarAprova ? (conf("ativar") ? "Confirmar: aprovar e ativar" : "Aprovar e ativar") : "Ativar") : "Pausar"}</button>
+       ${ligarAprova ? `<button class="secondary" data-pl="tarefa" data-id="${esc(r.id)}">${aberta ? "Esconder tarefa" : "Ver tarefa"}</button>` : ""}
        <button class="secondary" data-pl="ajustar" data-id="${esc(r.id)}">Ajustar</button>
        <span class="sp"></span><button class="secondary danger" data-pl="apagar" data-id="${esc(r.id)}">${conf("apagar") ? "Confirmar apagar" : "Apagar"}</button>`;
   const ajuste = pl.ajuste === r.id ? `<form class="reply" data-ajuste="${esc(r.id)}"><input type="text" maxlength="1500" placeholder="O que mudar? Ex.: passa pra 7h" aria-label="O que mudar em ${esc(r.nome)}"><button class="primary" type="submit">Mandar</button></form>` : "";
   return `<div class="card${paraAprovar ? " prop" : ""}"><div class="ttl"><span>${esc(r.nome)}</span>${sit ? `<span class="tag ${cls}">${r.ajuste && paraAprovar ? "Ajuste proposto" : sit}</span>` : ""}</div>
     ${r.resumo ? `<div class="sub fg">${esc(r.resumo)}</div>` : ""}
-    ${paraAprovar ? det : `<div class="sub">${esc(quando)}${r.agente ? ` · ${esc(r.agente)}` : ""}</div>`}
+    ${paraAprovar || ligarAprova ? det : `<div class="sub">${esc(quando)}${r.agente ? ` · ${esc(r.agente)}` : ""}</div>`}
     ${risco && paraAprovar ? `<div class="res atencao">⚠ ${esc(risco)}</div>` : ""}
     ${aberta ? `<div class="tarefa">${esc(r.tarefa)}</div>` : ""}${ult}
     ${r.aviso ? `<div class="res atencao">${esc(r.aviso)}</div>` : ""}
@@ -413,7 +429,7 @@ function plantaoAcao(id, acao, btn) {
   const r = pl.rotinas.find(x => x.id === id); if (!r) return;
   if (acao === "tarefa") { pl.abertas.has(id) ? pl.abertas.delete(id) : pl.abertas.add(id); return pintarPlantao(true); }
   if (acao === "ajustar") { pl.ajuste = pl.ajuste === id ? null : id; return pintarPlantao(true); }
-  const precisaConfirmar = acao === "descartar" || acao === "apagar" || (acao === "aprovar" && (r.sensivel || r.cuidado));
+  const precisaConfirmar = acao === "descartar" || acao === "apagar" || (acao === "aprovar" && (r.sensivel || r.cuidado)) || (acao === "ativar" && !r.liberada);
   if (precisaConfirmar && pl.confirmar !== `${acao}:${id}`) { pl.confirmar = `${acao}:${id}`; return pintarPlantao(true); }
   pl.confirmar = null; btn.disabled = true;
   api("plantaoMudar", { id, acao }).then(({ dados }) => { toast(dados.msg); return carregarPlantao(); })
@@ -500,7 +516,7 @@ function showGrupo(from) {
     <div class="chat" id="grupoL" role="log" aria-live="polite" aria-label="Conversa do grupo"></div>
     <div class="quem" id="grupoQuem" aria-label="Falar direto com alguém"></div>
     <form class="reply" id="grupoF"><label class="sr-only" for="grupoI">Mensagem para o grupo</label>
-      <input id="grupoI" type="text" maxlength="2000" autocomplete="off" placeholder="Escreva para todos. @Nome fala direto com alguém."><button class="primary" type="submit">Enviar</button></form></div>`;
+      <input id="grupoI" type="text" maxlength="2000" autocomplete="off" placeholder="Mensagem para todos"><button class="primary" type="submit">Enviar</button></form></div>`;
   grupoMsgs = grupoMsgs || null; pintarGrupo();
   grupoL.onclick = e => { const b = e.target.closest("[data-addr]"); const a = b && agents.find(x => x.address === b.dataset.addr); if (a) select(a); };
   grupoQuem.onclick = e => { const b = e.target.closest("[data-nome]"); if (!b) return; grupoI.value = `@${b.dataset.nome} ` + grupoI.value.replace(/^@\S+(?: \d+)?\s*/, ""); grupoI.focus(); };
@@ -508,11 +524,42 @@ function showGrupo(from) {
     e.preventDefault(); const v = grupoI.value.trim(); if (!v) return grupoI.focus();
     const btn = grupoF.querySelector("button"); btn.disabled = true;
     if (!v.startsWith("@") && !recepcaoViva()) toast("Chamando a Recepção para distribuir…");
-    api("grupoEnviar", { texto: v }).then(({ dados }) => { grupoI.value = ""; toast(`Mandei para ${dados.para}.`); setTimeout(carregarGrupo, 1500); })
+    api("grupoEnviar", { texto: v }).then(({ dados }) => {
+      grupoI.value = "";
+      if (dados.guardado) return recepcaoPergunta(dados.address);
+      toast(`Mandei para ${dados.para}.`); setTimeout(carregarGrupo, 1500);
+    })
       .catch(e => toast(e.message)).finally(() => { btn.disabled = false; });
   };
   grupoI.focus();
   vigiarPainel("grupo", carregarGrupo, 4000);
+}
+// A Recepção pergunta algo antes (na primeira vez: confiar na pasta). Abre a pergunta; o pedido segue depois.
+function recepcaoPergunta(addr) {
+  toast("A Recepção quer uma confirmação antes. Responda a ela: seu pedido segue logo depois.");
+  const r = agents.find(a => a.address === addr);
+  if (r) select(r); else esperandoAgente = addr;
+}
+// ---- Recado entre agentes: um pontinho de luz voa de uma mesa à outra e some ----
+const recadosVistos = new Map();
+function voar(de, para) {
+  if (!de?._pos || !para?._pos || reduce || !world) return;
+  const cor = new THREE.Color(accent());
+  const bola = new THREE.Mesh(new THREE.SphereGeometry(.13, 18, 14), new THREE.MeshBasicMaterial({ color: cor.clone().multiplyScalar(2.6), toneMapped: false, transparent: true }));
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(.34, 18, 14), new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: .22, depthWrite: false, toneMapped: false }));
+  bola.add(halo);
+  const luz = new THREE.PointLight(cor, 5, 3.4, 1.4); bola.add(luz);
+  world.add(bola);
+  const a = new THREE.Vector3(de._pos[0], 1.3, de._pos[1]), b = new THREE.Vector3(para._pos[0], 1.3, para._pos[1]);
+  const alto = Math.min(3, 1 + a.distanceTo(b) * .16), t0 = performance.now(), dur = 1500;
+  const passo = agora => {
+    const k = Math.min(1, (agora - t0) / dur), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+    bola.position.lerpVectors(a, b, e); bola.position.y += Math.sin(Math.PI * e) * alto;
+    const op = k > .82 ? (1 - k) / .18 : Math.min(1, k / .1);
+    bola.material.opacity = op; halo.material.opacity = .22 * op; luz.intensity = 5 * op; dirty = true;
+    if (k < 1) requestAnimationFrame(passo); else { world.remove(bola); for (const m of [bola, halo]) { m.geometry.dispose(); m.material.dispose(); } dirty = true; }
+  };
+  requestAnimationFrame(passo);
 }
 // ---- Equipe: nome e setor de cada agente ----
 let setores = [];
@@ -570,9 +617,25 @@ const start = () => { resize(); layout(); initialNow(); if (mobile()) showList(n
 """setHeaderLogo();
 let start;
 if (LIVE) {
-  document.querySelector("#empty strong").textContent = "Nenhum agente aberto agora";
-  document.querySelector("#empty p").textContent = "Abra o Claude Code (ou outro agente) numa aba do Bees. Ele aparece aqui numa mesa.";
-  document.querySelector("#empty button").hidden = true;
+  // Vazio: a sala continua lá, e dá para pedir o primeiro trabalho dali mesmo.
+  const vazio = document.querySelector("#empty > div");
+  vazio.classList.add("vazio");
+  vazio.innerHTML = `<strong>O escritório está vazio</strong>
+    <p>Peça algo. A Recepção chama quem cuida, e a pessoa aparece aqui numa mesa.</p>
+    <form class="reply" id="vazioF"><label class="sr-only" for="vazioI">Seu pedido</label>
+      <input id="vazioI" type="text" maxlength="2000" autocomplete="off" placeholder="Ex.: revisa o login do EIXO"><button class="primary" type="submit">Pedir</button></form>
+    <span class="lab-note">Ou abra o Claude Code numa aba do Bees: ele aparece aqui também.</span>`;
+  vazioF.onsubmit = e => {
+    e.preventDefault(); const v = vazioI.value.trim(); if (!v) return vazioI.focus();
+    const btn = vazioF.querySelector("button"); btn.disabled = true;
+    toast("Chamando a Recepção…");
+    api("grupoEnviar", { texto: v }).then(({ dados }) => {
+      vazioI.value = "";
+      if (dados.guardado) return recepcaoPergunta(dados.address);
+      toast("Pedido entregue à Recepção. Acompanhe no Grupo."); showGrupo(document.querySelector("[data-painel=grupo]"));
+    })
+      .catch(e => toast(e.message)).finally(() => { btn.disabled = false; });
+  };
   start = () => { resize(); loop(); conectar(); if (mobile()) showList(null, null, true); };
 } else {
   makeAgents(14);

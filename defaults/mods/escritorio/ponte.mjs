@@ -157,6 +157,7 @@ function resumo() {
       desde: t.status_ms || null,
       titulo: t.title || "",
       nome: nomeDe(t),
+      recado: recados.has(t.address) && Date.now() - recados.get(t.address).em < 30000 ? recados.get(t.address) : null,
       espaco: espaco || "",
       sala: salaDe(t, espaco),
       aba: aba || "",
@@ -184,9 +185,28 @@ async function aplicarFoto(lista) {
     const mudou = !antes || !antes.status || antes.status.state !== t.status?.state || antes.status_ms !== t.status_ms;
     if (travado && (mudou || !perguntas.has(t.address))) leituras.push(t);
     if (!travado) perguntas.delete(t.address);
+    // Começou a trabalhar: veio recado de outro agente? (o escritório mostra um pontinho voando entre as mesas)
+    if (ehAgente(t) && t.status.state === "working" && antes?.status?.state !== "working" && t.status.app === "claude-code")
+      setTimeout(() => verRecado(t.address).catch(() => {}), 1500);
   }
   terminais = novo;
   await Promise.all(leituras.map(atualizarPergunta));
+  avisarClientes();
+}
+
+// Quem mandou o último recado para este agente: a Recepção ("Pedido que chegou pela Recepção")
+// ou outro agente (`<hc from="t3">`). Só guarda de quem veio e quando, nunca o texto.
+const recados = new Map();  // address -> { de, em }
+async function verRecado(address) {
+  const arq = await arquivoDaConversa(address);
+  if (!arq) return;
+  const ult = mensagensDe(arq, 200000).mensagens.filter(m => m.tipo === "texto" && m.quem === "voce").pop();
+  const bruto = lerFim(arq, 200000).split("\n").reverse().find(l => /"type":"user"/.test(l)) || "";
+  let de = null;
+  if (ult && /^Pedido que chegou pela Recepção/i.test(ult.texto)) de = [...terminais.values()].find(t => ehAgente(t) && ehRecepcao(t))?.address || null;
+  else { const m = bruto.match(/<hc from=\\?"?([A-Za-z0-9_/-]{1,40})/); if (m) de = m[1]; }
+  if (!de || de === address) return;
+  recados.set(address, { de, em: Date.now() });
   avisarClientes();
 }
 
@@ -461,7 +481,9 @@ const acoes = {
           tarefa: String(r.tarefa ?? "").slice(0, 4000), cuidado: curto(r.cuidado, 300), ajuste: !!(r.anterior && typeof r.anterior === "object"),
           sensivel: regras ? !!regras.sensivel(r) : false, entendi: quando !== curto(r.quando, 80) || !regras,
           id: curto(r.id, 60), nome: curto(r.nome || r.id, 60), resumo: curto(r.resumo, 200), quando, agente: curto(r.agente, 20),
-          situacao: r.proposta === true || !r.aprovacao ? "proposta" : !liberada ? "aprovar" : r.ativa === false ? "pausada" : "ativa",
+          // Igual à tela do Plantão: proposta é só o que um agente trouxe; desligada é pausada (ligar = aprovar).
+          situacao: r.proposta === true ? "proposta" : r.ativa === false ? "pausada" : !liberada ? "aprovar" : "ativa",
+          liberada: !!liberada,
           rodando: !!est.rodada, proxima: r.ativa === false || !liberada ? null : proxima,
           resultado: est.resultado ? { status: curto(est.resultado.status, 20), resumo: curto(est.resultado.resumo, 240), quando: est.resultado.quando || null } : null,
           aviso: curto(est.aviso, 200) || null,
@@ -588,7 +610,17 @@ function salaDe(t, espaco) {
   return s && equipe.setores.includes(s) ? s : ESCRITORIO;
 }
 function equipePublica() { return { setores: equipe.setores }; }
-const cacheGrupo = new Map();  // arquivo da conversa -> mensagens (só relê quando muda)
+const cacheGrupo = new Map();
+// Pedido do grupo esperando a Recepção ficar livre (só na memória, nunca no disco nem no log).
+let recadoGuardado = null;
+setInterval(async () => {
+  if (!recadoGuardado) return;
+  if (Date.now() > recadoGuardado.ate) { recadoGuardado = null; return; }
+  const rec = [...terminais.values()].filter(ehAgente).find(ehRecepcao);
+  if (!rec || !["idle", "done"].includes(rec.status.state) || pendentes.has(rec.address)) return;
+  const { texto } = recadoGuardado; recadoGuardado = null;
+  try { await acoes.texto({ address: rec.address, texto }); setTimeout(tirarFoto, 400); } catch {}
+}, 3000);  // arquivo da conversa -> mensagens (só relê quando muda)
 Object.assign(acoes, {
   async renomear({ address, nome }) {
     const t = agenteVivo(address); if (!t) throw new Error("Esse agente não está mais aberto.");
@@ -635,7 +667,10 @@ Object.assign(acoes, {
         if (c && c.mtime === st.mtimeMs && c.size === st.size) mensagens = c.mensagens;
         else { mensagens = mensagensDe(arq).mensagens; cacheGrupo.set(arq, { mtime: st.mtimeMs, size: st.size, mensagens }); }
       } catch { continue; }
-      for (const m of mensagens.filter(m => m.tipo === "texto").slice(-14))
+      // No grupo só a resposta final de cada pedido: o que o agente fala no meio do trabalho fica no chat dele.
+      const textos = mensagens.filter(m => m.tipo === "texto");
+      const finais = textos.filter((m, i) => m.quem === "voce" || !textos[i + 1] || textos[i + 1].quem === "voce");
+      for (const m of finais.slice(-12))
       {
         // O recado que a Recepção passou chega como se fosse seu: mostra de onde veio.
         const daRecepcao = m.quem === "voce" && /^Pedido que chegou pela Recepção:\s*/i.test(m.texto);
@@ -666,7 +701,11 @@ Object.assign(acoes, {
       if (!rec) throw new Error("Chamei a Recepção, mas ela ainda não abriu. Tente de novo em instantes.");
       for (let i = 0; i < 20 && rec.status.state === "working"; i++) { await new Promise(ok => setTimeout(ok, 1000)); await tirarFoto(); rec = terminais.get(rec.address) || rec; }
     }
-    if (rec.status.state === "blocked" || pendentes.has(rec.address)) throw new Error("A Recepção está esperando uma resposta sua. Responda a ela e mande de novo.");
+    if (rec.status.state === "blocked" || pendentes.has(rec.address)) {
+      // Ela está perguntando algo (ex.: confiar na pasta na primeira vez): o pedido espera e segue sozinho.
+      recadoGuardado = { texto: `(no grupo) ${texto}`, ate: Date.now() + 10 * 60000 };
+      return { para: "Recepção", guardado: true, address: rec.address };
+    }
     await acoes.texto({ address: rec.address, texto: `(no grupo) ${texto}` });
     setTimeout(tirarFoto, 400);
     return { para: "Recepção" };

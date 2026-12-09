@@ -164,7 +164,10 @@ export function proximaVez(q, agora) {
 
 /** Pede cuidado: apaga, publica, faz deploy ou mexe em banco. Só para avisar na tela. */
 export function sensivel(rotina) {
-  const s = semAcento(`${rotina?.tarefa ?? ""} ${rotina?.entrega ?? ""}`);
+  // "não apague", "nem publique", "sem remover": proibir não é pedir. Só a negação colada no verbo
+  // conta ("não esqueça de apagar" continua sensível).
+  const s = semAcento(`${rotina?.tarefa ?? ""} ${rotina?.entrega ?? ""}`)
+    .replace(/\b(nao|nem|sem|nunca|jamais)\s+((pode|deve|vai|se)\s+)?(apag|delet|remov|exclu|drop|truncat|publi|push|merge|lanc|cobr|migra|alter|insert|update)\w*/g, " ");
   return /\b(apag|delet|remov|exclu|drop|truncat|deploy|publi|push|merge|release|lanc|banco|database|supabase|postgres|sql|migra|insert|update|alter|grant|revoke|pagament|cobr)/.test(s);
 }
 

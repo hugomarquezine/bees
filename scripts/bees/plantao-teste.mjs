@@ -114,6 +114,10 @@ assert.deepEqual(lerRelatorio("**Status: OK**\nx"), { status: "ok", resumo: "x" 
 assert.equal(lerRelatorio("Ainda escrevendo..."), null);
 assert.equal(sensivel({ tarefa: "faz deploy do site" }), true);
 assert.equal(sensivel({ tarefa: "resume os emails de ontem" }), false);
+assert.equal(sensivel({ tarefa: "SOMENTE LEITURA: não crie, mova, renomeie nem apague nenhum arquivo" }), false);
+assert.equal(sensivel({ tarefa: "conta os arquivos sem remover nada e não publique nada" }), false);
+assert.equal(sensivel({ tarefa: "não esqueça de apagar os logs antigos" }), true);
+assert.equal(sensivel({ tarefa: "não apague nada, mas faz deploy no fim" }), true);
 assert.notEqual(assinatura({ tarefa: "a" }), assinatura({ tarefa: "b" }));
 assert.equal(assinatura({ tarefa: "a", quando: "todo dia 9h" }), assinatura({ tarefa: "a", quando: "todo dia 10h" }));
 passou("comando do agente, relatório, aviso de risco e assinatura");
