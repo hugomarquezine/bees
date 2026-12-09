@@ -202,8 +202,10 @@ export function comandoDe(rotina, mensagem, dir) {
   const partes = [...agente.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]);
   const nome = semAcento(partes[0]).replace(/\.exe$/, "").split(/[\\/]/).pop();
   const modo = modoDe(rotina);
+  // O PowerShell 5.1 do Windows quebra um argumento que tem aspas duplas: vira várias palavras.
+  mensagem = String(mensagem).replace(/"([^"]*)"/g, "“$1”").replaceAll('"', "”");
   if (partes.length === 1 && nome === "agy") return [partes[0], "--add-dir", dir, "--mode", modo, "-i", mensagem];
-  if (partes.length === 1 && nome === "claude") return [partes[0], "--add-dir", dir, "--permission-mode", MODO_CLAUDE[modo], mensagem];
+  if (partes.length === 1 && nome === "claude") return [partes[0], "--add-dir", dir, "--permission-mode", MODO_CLAUDE[modo], "--", mensagem];
   if (partes.length === 1 && nome === "gemini") return [partes[0], "--include-directories", dir, "-i", mensagem];
   return [...partes, mensagem];
 }

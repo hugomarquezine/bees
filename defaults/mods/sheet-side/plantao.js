@@ -147,7 +147,7 @@ async function iniciar(rotina, est, vivos, agora) {
   await fs.writeFile(brief, textoDaRodada(rotina, { relatorio, anterior, agora, maxMinutos }));
 
   const nome = rotina.nome ?? rotina.id;
-  const mensagem = `Rotina do Plantão "${nome}". Leia o arquivo ${brief} e faça o que ele pede, até escrever o relatório.`;
+  const mensagem = `Rotina do Plantão “${nome}”. Leia o arquivo ${brief} e faça o que ele pede, até escrever o relatório.`;
   const argv = comandoDe(rotina, mensagem, dir);
   const aba = nomeDaAba(rotina);
   const pasta = String(rotina.pasta ?? "").trim() || home();

@@ -297,6 +297,23 @@
   .bar i.alto { background: var(--need); }
   @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
   .grp { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .cnt { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #1a1206; font-size: 11px; font-weight: 700; display: inline-grid; place-items: center; margin-left: 2px; }
+  .cnt[hidden] { display: none; }
+  .irpl { width: 100%; flex: none; }
+  .lista { display: flex; flex-direction: column; gap: 10px; }
+  .card.prop { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+  .card .sub.fg { color: var(--text); }
+  .card .acoes, .nova .acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+  .card .acoes button { height: 32px; padding: 0 11px; font-size: 12.5px; }
+  .card .acoes .sp { flex: 1; }
+  .card .reply { margin-top: 4px; }
+  .det { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 2px 0 0; font-size: 12.5px; }
+  .det dt { color: var(--muted); } .det dd { margin: 0; overflow-wrap: anywhere; }
+  .tarefa { font-size: 12px; line-height: 1.5; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px; white-space: pre-wrap; max-height: 220px; overflow: auto; }
+  .nova { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+  .nova textarea { resize: vertical; min-height: 64px; background: var(--bg); color: var(--text); border: 1px solid var(--line-strong); border-radius: 10px; padding: 9px 11px; font: inherit; font-size: 13.5px; line-height: 1.45; }
+  .nova textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .nova .lab-note { flex: 1; min-width: 160px; }
 </style>
 </head>
 <body>
@@ -317,7 +334,7 @@
   <button class="ghost" data-painel="recepcao" aria-pressed="false" aria-controls="panel" aria-label="Recepção: pedir algo a um agente" title="Recepção" hidden>
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 11.5a5 5 0 0 1 10 0M2 11.5h12M8 6.5v-1.5M6.8 5h2.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="lbt">Recepção</span></button>
   <button class="ghost" data-painel="plantao" aria-pressed="false" aria-controls="panel" aria-label="Plantão: rotinas" title="Plantão" hidden>
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.8V8l2.2 1.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbt">Plantão</span></button>
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.8V8l2.2 1.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbt">Plantão</span><span class="cnt" id="plCnt" hidden></span></button>
   <button class="ghost" data-painel="maquinas" aria-pressed="false" aria-controls="panel" aria-label="Máquinas: CPU, memória, disco e uso" title="Máquinas" hidden>
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 13.5h4M8 11v2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="lbt">Máquinas</span></button>
   <button class="ghost" id="listBtn" aria-pressed="false" aria-controls="panel" aria-label="Todos os agentes">
@@ -1258,7 +1275,8 @@ function aplicar(d) {
     });
   }
   initialNow();
-  if (panelMode === "recepcao" && recepcaoViva()) select(recepcaoViva());  // chamou a Recepção: ela chegou, abre a conversa
+  if (panelMode === "recepcao" && recepcaoViva()) select(recepcaoViva());
+  if (esperandoAgente) { const m = agents.find(a => a.address === esperandoAgente); if (m) { esperandoAgente = null; select(m); } }  // chamou a Recepção: ela chegou, abre a conversa
   const n = agents.filter(a => a.status === "need").length;
   if (n > needsAntes && !panelMode && innerWidth >= 1100) showList("need", null, true); // abre a lista quando alguém novo precisa de você
   needsAntes = n;
@@ -1292,6 +1310,7 @@ function renderDetailLive(a, live) {
   panel.classList.add("chatting");
   pBody.innerHTML = `<div class="detail comchat"><div class="dhead">${pill}<span class="sala">${esc(a.room)}</span></div>
     <div class="chat" id="chatL" role="log" aria-live="polite" aria-label="Conversa com ${esc(a.name)}"></div>${main}
+    ${a.room === "Plantão" && plPend ? `<button class="primary irpl" id="irPl">Aprovar no Plantão (${plPend})</button>` : ""}
     <div class="dfoot"><button class="secondary" id="term">Mostrar no app</button><button class="secondary" id="backList">Todos os agentes</button></div></div>`;
   pintarChat(a.address, true);
   vigiarChat(a);
@@ -1302,6 +1321,7 @@ function renderDetailLive(a, live) {
   if (rf) rf.onsubmit = e => { e.preventDefault(); const v = replyI.value.trim(); if (v) enviar(a, "texto", { texto: v }, `Mensagem enviada para ${a.name}.`, rf.querySelector("button")); };
   term.onclick = () => api("abrir", { address: a.address }).then(() => toast("Mostrando no app.")).catch(e => toast(e.message));
   backList.onclick = () => showList(null);
+  const ip = document.getElementById("irPl"); if (ip) ip.onclick = () => showPlantao(ip);
 }
 // ---- chat: a conversa do agente, lida do histórico do Claude Code pela ponte ----
 const conversas = new Map();  // address -> { suportado, mensagens }
@@ -1408,30 +1428,85 @@ function showRecepcao(from) {
   chamaRec.onclick = () => noBees("recepcao", "Chamando a Recepção…", chamaRec).then(() => { recNota.textContent = "Esperando ela chegar ao balcão…"; });
   focusTitle();
 }
-const SITUACAO = { ativa: ["Ativa", "on"], pausada: ["Pausada", ""], proposta: ["Esperando você aprovar", "wait"], aprovar: ["Mudou: aprove de novo", "wait"] };
+// ---- Plantão: montar, aprovar, ajustar, pausar e rodar, tudo daqui ----
+const SITUACAO = { ativa: ["Ativa", "on"], pausada: ["Pausada", ""], proposta: ["Para aprovar", "wait"], aprovar: ["Mudou: aprove de novo", "wait"] };
+const pl = { abertas: new Set(), confirmar: null, ajuste: null, rotinas: [] };
+let esperandoAgente = null;  // o montador abriu: quando ele aparecer, abre a conversa dele
 function cartaoRotina(r) {
   const [sit, cls] = r.rodando ? ["Rodando agora", "run"] : SITUACAO[r.situacao] || ["", ""];
-  const quando = [r.quando, r.proxima ? `próxima ${quandoRel(r.proxima)}` : ""].filter(Boolean).join(" · ");
+  const paraAprovar = r.situacao === "proposta" || r.situacao === "aprovar";
   const res = r.resultado;
   const ult = res ? `<div class="res ${res.status === "atencao" ? "atencao" : ""}"><b>${res.status === "ok" ? "Tudo certo" : res.status === "atencao" ? "Pediu atenção" : "Não terminou"}</b>${res.quando ? ` · ${quandoRel(res.quando)}` : ""}${res.resumo ? `\n${esc(res.resumo)}` : ""}</div>` : "";
-  return `<div class="card"><div class="ttl"><span>${esc(r.nome)}</span>${sit ? `<span class="tag ${cls}">${sit}</span>` : ""}</div>
-    ${quando ? `<div class="sub">${esc(quando)}${r.agente ? ` · ${esc(r.agente)}` : ""}</div>` : ""}
-    ${r.resumo ? `<div class="sub">${esc(r.resumo)}</div>` : ""}${ult}
-    ${r.aviso ? `<div class="res atencao">${esc(r.aviso)}</div>` : ""}</div>`;
+  const quando = [r.entendi ? r.quando : `“${r.quando}” (não entendi este horário)`, !paraAprovar && r.proxima ? `próxima ${quandoRel(r.proxima)}` : ""].filter(Boolean).join(" · ");
+  const risco = r.cuidado || (r.sensivel ? "A tarefa fala em apagar, publicar, deploy ou banco. Leia antes de aprovar." : "");
+  const aberta = pl.abertas.has(r.id), conf = k => pl.confirmar === `${k}:${r.id}`;
+  const det = paraAprovar ? `<dl class="det">
+      <dt>Quando</dt><dd>${esc(r.quando)}</dd><dt>Pasta</dt><dd>${esc(r.pasta || "não definida")}</dd>
+      <dt>Entrega</dt><dd>${esc(r.entrega || "não definida")}</dd>
+      <dt>Limite</dt><dd>${r.maxMinutos} min · ${esc(r.agente || "agy")}${r.modo === "auto" ? " · roda comandos sem perguntar" : ""}</dd></dl>` : "";
+  const botoes = paraAprovar
+    ? `<button class="primary" data-pl="aprovar" data-id="${esc(r.id)}">${conf("aprovar") ? "Confirmar aprovação" : "Aprovar"}</button>
+       <button class="secondary" data-pl="ajustar" data-id="${esc(r.id)}">Ajustar</button>
+       <button class="secondary" data-pl="tarefa" data-id="${esc(r.id)}">${aberta ? "Esconder tarefa" : "Ver tarefa"}</button>
+       <span class="sp"></span><button class="secondary danger" data-pl="descartar" data-id="${esc(r.id)}">${conf("descartar") ? (r.ajuste ? "Voltar à versão de antes" : "Confirmar descartar") : "Descartar"}</button>`
+    : `<button class="secondary" data-pl="rodar" data-id="${esc(r.id)}"${r.rodando ? " disabled" : ""}>Rodar agora</button>
+       <button class="secondary" data-pl="${r.situacao === "pausada" ? "ativar" : "pausar"}" data-id="${esc(r.id)}">${r.situacao === "pausada" ? "Ativar" : "Pausar"}</button>
+       <button class="secondary" data-pl="ajustar" data-id="${esc(r.id)}">Ajustar</button>
+       <span class="sp"></span><button class="secondary danger" data-pl="apagar" data-id="${esc(r.id)}">${conf("apagar") ? "Confirmar apagar" : "Apagar"}</button>`;
+  const ajuste = pl.ajuste === r.id ? `<form class="reply" data-ajuste="${esc(r.id)}"><input type="text" maxlength="1500" placeholder="O que mudar? Ex.: passa pra 7h" aria-label="O que mudar em ${esc(r.nome)}"><button class="primary" type="submit">Mandar</button></form>` : "";
+  return `<div class="card${paraAprovar ? " prop" : ""}"><div class="ttl"><span>${esc(r.nome)}</span>${sit ? `<span class="tag ${cls}">${r.ajuste && paraAprovar ? "Ajuste proposto" : sit}</span>` : ""}</div>
+    ${r.resumo ? `<div class="sub fg">${esc(r.resumo)}</div>` : ""}
+    ${paraAprovar ? det : `<div class="sub">${esc(quando)}${r.agente ? ` · ${esc(r.agente)}` : ""}</div>`}
+    ${risco && paraAprovar ? `<div class="res atencao">⚠ ${esc(risco)}</div>` : ""}
+    ${aberta ? `<div class="tarefa">${esc(r.tarefa)}</div>` : ""}${ult}
+    ${r.aviso ? `<div class="res atencao">${esc(r.aviso)}</div>` : ""}
+    <div class="acoes">${botoes}</div>${ajuste}</div>`;
 }
+function pintarPlantao(forcar) {
+  const el = document.getElementById("plLista"); if (!el || panelMode !== "plantao") return;
+  if (!forcar && el.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;  // não atrapalha quem digita
+  const props = pl.rotinas.filter(r => r.situacao === "proposta" || r.situacao === "aprovar");
+  const rots = pl.rotinas.filter(r => !props.includes(r));
+  const html = (props.length ? `<div class="grp">Para aprovar (${props.length})</div>` + props.map(cartaoRotina).join("") : "")
+    + (rots.length ? `<div class="grp">Rotinas (${rots.length})</div>` + rots.map(cartaoRotina).join("") : "")
+    + (!pl.rotinas.length ? `<p class="pdesc">Nenhuma rotina ainda. Descreva a primeira aí em cima.</p>` : "");
+  if (el._h === html) return;
+  el.innerHTML = html; el._h = html;
+  const f = el.querySelector("form[data-ajuste] input"); if (f && forcar) f.focus();
+}
+function plantaoAcao(id, acao, btn) {
+  const r = pl.rotinas.find(x => x.id === id); if (!r) return;
+  if (acao === "tarefa") { pl.abertas.has(id) ? pl.abertas.delete(id) : pl.abertas.add(id); return pintarPlantao(true); }
+  if (acao === "ajustar") { pl.ajuste = pl.ajuste === id ? null : id; return pintarPlantao(true); }
+  const precisaConfirmar = acao === "descartar" || acao === "apagar" || (acao === "aprovar" && (r.sensivel || r.cuidado));
+  if (precisaConfirmar && pl.confirmar !== `${acao}:${id}`) { pl.confirmar = `${acao}:${id}`; return pintarPlantao(true); }
+  pl.confirmar = null; btn.disabled = true;
+  api("plantaoMudar", { id, acao }).then(({ dados }) => { toast(dados.msg); return carregarPlantao(); })
+    .catch(e => { toast(e.message); btn.disabled = false; });
+}
+function montarRotina(texto, id, btn) {
+  if (btn) btn.disabled = true;
+  return api("plantaoMontar", { texto, id: id || undefined }).then(({ dados }) => {
+    esperandoAgente = dados.terminal || null;
+    toast(esperandoAgente ? "O montador abriu. Ele aparece aqui para conversar com você em instantes." : "O montador abriu no space Plantão.");
+    pl.ajuste = null;
+  }).catch(e => toast(e.message)).finally(() => { if (btn) btn.disabled = false; });
+}
+const carregarPlantao = () => api("plantao", {}).then(({ dados }) => { pl.rotinas = dados.rotinas; contarPlantao(pl.rotinas); pintarPlantao(); });
 function showPlantao(from) {
   openPanel("plantao", from); cabecaPainel("Plantão");
+  pl.confirmar = null; pl.ajuste = null;
   pBody.innerHTML = `<div class="pnl"><p class="pdesc">Agentes que trabalham sozinhos na hora marcada e só chamam você quando algo pede atenção.</p>
-    <button class="secondary" id="abrePl">Criar, aprovar ou mudar rotinas…</button><div id="plLista"><p class="lab-note">Carregando as rotinas…</p></div></div>`;
-  abrePl.onclick = () => noBees("plantao", "Abrindo o Plantão no Bees. Lá você descreve a rotina com suas palavras.", abrePl);
+    <form class="nova" id="novaR"><label class="lab" for="novaT">Nova rotina</label>
+      <textarea id="novaT" rows="3" maxlength="1500" placeholder="Descreva do seu jeito. Ex.: todo dia útil às 7h vê se algum site caiu e só me avisa se tiver problema."></textarea>
+      <div class="acoes"><button class="primary" type="submit">Montar rotina</button><span class="lab-note">Um Claude Code pergunta só o que faltar e traz a rotina para você aprovar aqui.</span></div></form>
+    <div id="plLista" class="lista"><p class="lab-note">Carregando as rotinas…</p></div></div>`;
+  novaR.onsubmit = e => { e.preventDefault(); const v = novaT.value.trim(); if (!v) return novaT.focus(); montarRotina(v, null, novaR.querySelector("button")).then(() => { novaT.value = ""; }); };
+  novaT.onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) novaR.requestSubmit(); };
+  plLista.onclick = e => { const b = e.target.closest("button[data-pl]"); if (b) plantaoAcao(b.dataset.id, b.dataset.pl, b); };
+  plLista.onsubmit = e => { const f = e.target.closest("form[data-ajuste]"); if (!f) return; e.preventDefault(); const v = f.querySelector("input").value.trim(); montarRotina(v, f.dataset.ajuste, f.querySelector("button")); };
   focusTitle();
-  vigiarPainel("plantao", () => api("plantao", {}).then(({ dados }) => {
-    const el = document.getElementById("plLista"); if (!el || panelMode !== "plantao") return;
-    const html = dados.rotinas.length
-      ? dados.rotinas.map(cartaoRotina).join("")
-      : `<p class="pdesc">Nenhuma rotina ainda. No Plantão do Bees, descreva uma do seu jeito, por exemplo “toda noite confere se os bancos estão fechados e me avisa só se tiver algo aberto”.</p>`;
-    if (el._h !== html) { el.innerHTML = html; el._h = html; el.style.cssText = "display:flex;flex-direction:column;gap:10px"; }
-  }), 15000);
+  vigiarPainel("plantao", carregarPlantao, 8000);
 }
 function showMaquinas(from) {
   openPanel("maquinas", from); cabecaPainel("Máquinas");
@@ -1458,6 +1533,16 @@ document.querySelectorAll("[data-painel]").forEach(b => {
   b.hidden = !LIVE;
   b.onclick = () => (b.getAttribute("aria-pressed") === "true") ? closePanel() : PAINEIS[b.dataset.painel](b);
 });
+// Quantas rotinas esperam você aprovar: aparece no botão do Plantão e na conversa do montador.
+let plPend = 0;
+function contarPlantao(lista) {
+  const n = lista.filter(r => r.situacao === "proposta" || r.situacao === "aprovar").length;
+  const mudou = n !== plPend; plPend = n;
+  plCnt.hidden = !n; plCnt.textContent = n;
+  document.querySelector('[data-painel=plantao]').setAttribute("aria-label", `Plantão: rotinas${n ? `, ${n} para aprovar` : ""}`);
+  if (mudou && panelMode === "detail" && selected?.room === "Plantão") select(selected);
+}
+if (LIVE) { const olhar = () => api("plantao", {}).then(({ dados }) => contarPlantao(dados.rotinas)).catch(() => {}); olhar(); setInterval(olhar, 10000); }
 
 // ================= vida =================
 const born = Date.now();

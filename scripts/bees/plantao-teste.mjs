@@ -106,7 +106,7 @@ passou(`horários: ${casos.length} formas, limites e recusas`);
 
 assert.deepEqual(comandoDe({}, "msg", "/d"), ["agy", "--add-dir", "/d", "--mode", "accept-edits", "-i", "msg"]);
 assert.deepEqual(comandoDe({ agente: "agy", modo: "auto" }, "msg", "/d"), ["agy", "--add-dir", "/d", "--mode", "auto", "-i", "msg"]);
-assert.deepEqual(comandoDe({ agente: "claude" }, "msg", "/d"), ["claude", "--add-dir", "/d", "--permission-mode", "acceptEdits", "msg"]);
+assert.deepEqual(comandoDe({ agente: "claude" }, "msg", "/d"), ["claude", "--add-dir", "/d", "--permission-mode", "acceptEdits", "--", "msg"]);
 assert.deepEqual(comandoDe({ agente: "node x.mjs ok" }, "msg", "/d"), ["node", "x.mjs", "ok", "msg"]);
 assert.deepEqual(comandoDe({ agente: 'node "C:/Meus Programas/x.mjs" ok' }, "msg", "/d"), ["node", "C:/Meus Programas/x.mjs", "ok", "msg"]);
 assert.deepEqual(lerRelatorio("STATUS: atencao\na\nb\nc\n\nd"), { status: "atencao", resumo: "a\nb\nc" });

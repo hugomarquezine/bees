@@ -12,7 +12,7 @@
 
 import { createServer } from "node:http";
 import { spawn, execFile } from "node:child_process";
-import { existsSync, statSync, readFileSync, writeFileSync, openSync, readSync, closeSync, fstatSync } from "node:fs";
+import { existsSync, statSync, readFileSync, writeFileSync, mkdirSync, openSync, readSync, closeSync, fstatSync } from "node:fs";
 import { statfs } from "node:fs/promises";
 import { homedir, cpus, totalmem, freemem, hostname } from "node:os";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -455,6 +455,9 @@ const acoes = {
         } catch {}
         const liberada = regras ? !!regras.liberada(r) : r.proposta !== true;
         return {
+          pasta: curto(r.pasta, 200), entrega: curto(r.entrega, 200), maxMinutos: Number(r.maxMinutos) || 30, modo: curto(r.modo, 20),
+          tarefa: String(r.tarefa ?? "").slice(0, 4000), cuidado: curto(r.cuidado, 300), ajuste: !!(r.anterior && typeof r.anterior === "object"),
+          sensivel: regras ? !!regras.sensivel(r) : false, entendi: quando !== curto(r.quando, 80) || !regras,
           id: curto(r.id, 60), nome: curto(r.nome || r.id, 60), resumo: curto(r.resumo, 200), quando, agente: curto(r.agente, 20),
           situacao: r.proposta === true || !r.aprovacao ? "proposta" : !liberada ? "aprovar" : r.ativa === false ? "pausada" : "ativa",
           rodando: !!est.rodada, proxima: r.ativa === false || !liberada ? null : proxima,
@@ -477,9 +480,77 @@ const acoes = {
     return { nome: hostname(), cpu, nucleos: cpus().length, memTotal: totalmem(), memLivre: freemem(), discos, agy: await usoAgy() };
   },
 };
+// ---------------- Plantão: montar e mudar rotinas pelo Escritório ----------------
+// O mesmo que a tela do Plantão faz: o montador é um Claude Code com MONTAR.md, e
+// aprovar grava `aprovacao` (a assinatura do que a rotina faz), sempre por clique da pessoa.
+function rodarApp(args, timeout = 8000) {
+  return programasDoApp().reduce((antes, prog) => antes.catch(() => new Promise((ok, falha) =>
+    execFile(prog, args, { timeout, windowsHide: true, maxBuffer: 8 << 20 }, (err, out, errOut) => {
+      if (err) return falha(new Error(String(errOut || err.message).trim().slice(0, 200)));
+      ok(String(out));
+    }))), Promise.reject(new Error("sem app")));
+}
+const ESPACO_PLANTAO = "Plantão", ABA_MONTADOR = "Montar rotina";
+acoes.plantaoMontar = async ({ texto, id }) => {
+  texto = String(texto || "").trim();
+  if (texto.length > 1500) throw new Error("Descrição longa demais.");
+  let mensagem;
+  if (id) {
+    const r = (JSON.parse(readFileSync(join(CASA, "plantao.json"), "utf8")).rotinas || []).find(x => x.id === id);
+    if (!r) throw new Error("Essa rotina não existe mais.");
+    mensagem = `Ajustar a rotina "${r.nome ?? r.id}" (id ${r.id}) do Plantão. ` + (texto ? `O que mudar: ${texto}` : "Pergunte o que a pessoa quer mudar.");
+  } else {
+    if (!texto) throw new Error("Descreva a rotina primeiro.");
+    mensagem = `Quero uma rotina nova no Plantão: ${texto}`;
+  }
+  const pasta = join(CASA, "plantao", "montar");
+  mkdirSync(pasta, { recursive: true });
+  const modelo = readFileSync(join(CASA, "mods", "plantao", "MONTAR.md"), "utf8");
+  writeFileSync(join(pasta, "CLAUDE.md"), modelo.replaceAll("{{ARQUIVO}}", join(CASA, "plantao.json")).replaceAll("{{CASA}}", CASA));
+  const argv = ["claude", "--add-dir", CASA, "--"];  // "--": o pedido (task) vem depois e não é mais uma pasta
+  const ls = JSON.parse(await rodarApp(["ls"]));
+  const espaco = (ls.spaces || []).find(s => s.machine === null && s.name === ESPACO_PLANTAO);
+  const pedido = espaco
+    ? ["do", "tab.new", JSON.stringify({ space: espaco.id, name: ABA_MONTADOR, folder: pasta, argv, task: mensagem, focus: false })]
+    : ["do", "space.new", JSON.stringify({ name: ESPACO_PLANTAO, tab: ABA_MONTADOR, folder: pasta, argv, task: mensagem, machine: "", focus: false })];
+  const feito = JSON.parse(await rodarApp(pedido));
+  if (feito.error) throw new Error(String(feito.error).slice(0, 200));
+  setTimeout(tirarFoto, 600);
+  return { terminal: typeof feito.terminal === "string" ? feito.terminal : null };
+};
+acoes.plantaoMudar = async ({ id, acao }) => {
+  if (!["aprovar", "descartar", "pausar", "ativar", "rodar", "apagar"].includes(acao)) throw new Error("Ação desconhecida.");
+  const regras = await regrasDoPlantao();
+  if (!regras) throw new Error("Não achei as regras do Plantão. O Bees está atualizado?");
+  const arq = join(CASA, "plantao.json");
+  const texto = readFileSync(arq, "utf8");
+  const dados = JSON.parse(texto);
+  const lista = Array.isArray(dados?.rotinas) ? dados.rotinas : null;
+  if (!lista) throw new Error("O plantao.json está com erro.");
+  const i = lista.findIndex(x => x?.id === id);
+  if (i < 0) throw new Error("Essa rotina não existe mais.");
+  const x = lista[i];
+  let msg = "";
+  if (acao === "aprovar" || acao === "ativar") {
+    delete x.proposta; delete x.anterior;
+    x.ativa = true; x.aprovacao = regras.assinatura(x);
+    msg = `"${x.nome ?? x.id}" ${acao === "aprovar" ? "aprovada" : "ativada"}.`;
+  } else if (acao === "pausar") { x.ativa = false; msg = `"${x.nome ?? x.id}" pausada.`; }
+  else if (acao === "rodar") {
+    if (!regras.liberada(x)) throw new Error("Aprove a rotina antes de rodar.");
+    x.rodarAgora = Date.now(); msg = "Pedido feito: a rodada abre em até 15 segundos, no space Plantão.";
+  } else if (acao === "descartar") {
+    if (x.anterior && typeof x.anterior === "object") { lista[i] = { ...x.anterior, id: x.id }; msg = "Voltou para a versão de antes."; }
+    else { lista.splice(i, 1); msg = "Proposta descartada."; }
+  } else if (acao === "apagar") { lista.splice(i, 1); msg = "Rotina apagada."; }
+  if (readFileSync(arq, "utf8") !== texto) throw new Error("O arquivo mudou agora há pouco. Tente de novo.");
+  writeFileSync(arq, JSON.stringify(dados, null, 2) + "\n");
+  return { msg };
+};
+
 const PAINEIS = new Set(["recepcao", "plantao", "maquinas"]);
-const SEM_AGENTE = new Set(["painel", "plantao", "maquinas"]);  // ações que não falam com um agente
-const DEVOLVEM = new Set(["conversa", "plantao", "maquinas"]);   // ações que devolvem dados
+const SEM_AGENTE = new Set(["painel", "plantao", "maquinas", "plantaoMontar", "plantaoMudar"]);  // ações que não falam com um agente
+const DEVOLVEM = new Set(["conversa", "plantao", "maquinas", "plantaoMontar", "plantaoMudar"]);   // ações que devolvem dados
 
 // As regras do Plantão (hora, aprovação) são as mesmas do Bees: lê o arquivo dele, sem copiar.
 let regrasCache = null;

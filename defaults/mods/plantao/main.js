@@ -166,7 +166,7 @@ export default class Plantao extends View {
         const modelo = await fs.readFile(caminho("mods", "plantao", "MONTAR.md"), "utf8");
         await fs.writeFile(pasta + s + "CLAUDE.md", modelo.replaceAll("{{ARQUIVO}}", casa + s + ARQUIVO).replaceAll("{{CASA}}", casa));
         this.fechar();
-        const argv = ["claude", "--add-dir", casa];
+        const argv = ["claude", "--add-dir", casa, "--"];  // "--": o pedido (task) vem depois e não é mais uma pasta
         const espaco = spaces().find((x) => x.machine === null && x.name === ESPACO);
         if (espaco) run("tab.new", { space: espaco.id, name: ABA_MONTADOR, folder: pasta, argv, task: mensagem });
         else run("space.new", { name: ESPACO, tab: ABA_MONTADOR, folder: pasta, argv, task: mensagem, machine: "" });
