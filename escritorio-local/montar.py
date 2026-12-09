@@ -23,7 +23,10 @@ CSS = """
   @media (prefers-reduced-motion: reduce) { .lbl.need { animation: none; } }
   .opts { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
   .opts button { justify-content: flex-start; text-align: left; white-space: normal; line-height: 1.35; min-height: 40px; }
-  .opts button b { font-variant-numeric: tabular-nums; }
+  .opts button b { font-variant-numeric: tabular-nums; align-self: flex-start; }
+  .opts button { display: flex; align-items: flex-start; gap: 6px; height: auto; padding-top: 9px; padding-bottom: 9px; }
+  .opts button > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .opts .odesc { font-size: 12px; font-weight: 400; opacity: .75; }
   .ask .big { white-space: pre-wrap; }
   /* ---- chat com o agente ---- */
   aside.chatting { width: min(420px, calc(100vw - 36px)); }
@@ -129,7 +132,10 @@ function fromLive(x, i) {
     name: x.recepcao ? RECEPCAO : nome ? (nome.length > 24 ? nome.slice(0, 23) + "…" : nome) : `${limpo(x.app)} ${x.address}`,
     status: ST[x.estado] || "idle", done: x.estado === "done",
     task: nome || "Trabalhando", ask: [limpo(x.pergunta?.texto) || "Está esperando você no terminal", null],
-    opcoes: (x.pergunta?.opcoes || []).map(o => ({ n: String(o.n).replace(/\D/g, "").slice(0, 1), texto: limpo(o.texto) })).filter(o => o.n),
+    opcoes: (x.pergunta?.opcoes || []).map(o => ({ n: String(o.n).replace(/\D/g, "").slice(0, 1), texto: limpo(o.texto), desc: limpo(o.desc) }))
+      .filter(o => o.n && !/^(type something|chat about this)\.?$/i.test(o.texto)),
+    livre: /^[1-9]$/.test(String(x.pergunta?.livre || "")) ? String(x.pergunta.livre) : null,
+    sugerida: /^[1-9]$/.test(String(x.pergunta?.sugerida || "")) ? String(x.pergunta.sugerida) : "1",
     err: ["Parou com erro", "Abrir no app", "", false],
     hair: HAIR[h % HAIR.length], skin: SKIN[(h >> 3) % SKIN.length], shirt: SHIRT[(h >> 5) % SHIRT.length], style: h % 3, gear: (h >> 2) % 4 };
 }
@@ -155,7 +161,7 @@ function aplicar(d) {
     novos.forEach((n, i) => {
       const a = agents[i], prev = a.status, sig = x => x.status + x.ask[0] + x.task + x.name + JSON.stringify(x.opcoes) + x.done;
       if (sig(a) === sig(n)) return;
-      Object.assign(a, { status: n.status, task: n.task, ask: n.ask, opcoes: n.opcoes, name: n.name, done: n.done });
+      Object.assign(a, { status: n.status, task: n.task, ask: n.ask, opcoes: n.opcoes, livre: n.livre, sugerida: n.sugerida, name: n.name, done: n.done });
       updateAgent(a, prev);
       if (panelMode === "list") renderRows();
     });
@@ -185,8 +191,8 @@ function renderDetailLive(a, live) {
   const risco = t => /apagar|excluir|delet|remov|publicar|deploy|push|drop|rm -/i.test(t);
   let main = "";
   if (a.status === "need") main = `<div class="ask"><div class="lab" style="color:#ffb3a1">Pergunta para você</div><div class="big">${esc(a.ask[0])}</div>
-      ${a.opcoes.length ? `<div class="opts">${a.opcoes.map(o => `<button class="${o.n === "1" && !risco(a.ask[0]) ? "primary" : "secondary"}${risco(o.texto) || (o.n === "1" && risco(a.ask[0])) ? " danger" : ""}" data-n="${o.n}"><b>${o.n}.</b>&nbsp;${esc(o.texto)}</button>`).join("")}</div>
-      <div class="lab-note">Cada botão aperta a tecla do número no agente de verdade.</div>`
+      ${a.opcoes.length ? `<div class="opts">${a.opcoes.map(o => `<button class="${o.n === a.sugerida && !risco(a.ask[0]) ? "primary" : "secondary"}${risco(o.texto) || (o.n === a.sugerida && risco(a.ask[0])) ? " danger" : ""}" data-n="${o.n}"><b>${o.n}.</b><span><span class="otx">${esc(o.texto)}</span>${o.desc ? `<span class="odesc">${esc(o.desc)}</span>` : ""}</span></button>`).join("")}</div>
+      ${a.livre ? `<form class="reply" id="livreF"><label class="sr-only" for="livreI">Outra resposta para ${esc(a.name)}</label><input id="livreI" type="text" placeholder="Ou escreva outra resposta…" autocomplete="off" maxlength="1000"><button class="secondary" type="submit">Enviar</button></form>` : ""}`
       : `<div class="lab-note">Não consegui ler as opções desta pergunta. Abra no app para responder.</div>`}</div>`;
   else {
     const ocupado = a.status === "working";
@@ -198,7 +204,9 @@ function renderDetailLive(a, live) {
     <div class="dfoot"><button class="secondary" id="term">Mostrar no app</button><button class="secondary" id="backList">Todos os agentes</button></div></div>`;
   pintarChat(a.address, true);
   vigiarChat(a);
-  pBody.querySelectorAll("[data-n]").forEach(b => b.onclick = () => enviar(a, "opcao", { n: b.dataset.n }, `Resposta enviada para ${a.name}: “${b.textContent.trim()}”.`, b));
+  pBody.querySelectorAll("[data-n]").forEach(b => b.onclick = () => enviar(a, "opcao", { n: b.dataset.n }, `Resposta enviada para ${a.name}: “${(b.querySelector(".otx") || b).textContent.trim()}”.`, b));
+  const lf = document.getElementById("livreF");
+  if (lf) lf.onsubmit = e => { e.preventDefault(); const v = livreI.value.trim(); if (v) enviar(a, "livre", { texto: v }, `Resposta enviada para ${a.name}.`, lf.querySelector("button")); };
   const rf = document.getElementById("replyF");
   if (rf) rf.onsubmit = e => { e.preventDefault(); const v = replyI.value.trim(); if (v) enviar(a, "texto", { texto: v }, `Mensagem enviada para ${a.name}.`, rf.querySelector("button")); };
   term.onclick = () => api("abrir", { address: a.address }).then(() => toast("Mostrando no app.")).catch(e => toast(e.message));
@@ -254,7 +262,7 @@ function enviar(a, acao, extra, ok, btn) {
   if (btn) btn.disabled = true;
   api(acao, { address: a.address, ...extra }).then(() => {
     toast(ok); setNow(`Você respondeu <b>${esc(a.name)}</b>`);
-    if (acao === "opcao") { const next = agents.find(x => x.status === "need" && x !== a); if (next) select(next); else showList(null); }
+    if (acao === "opcao" || acao === "livre") { const next = agents.find(x => x.status === "need" && x !== a); if (next) select(next); else showList(null); }
     else {
       const i = document.getElementById("replyI"); if (i) i.value = ""; if (btn) btn.disabled = false;
       const c = conversas.get(a.address);

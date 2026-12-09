@@ -12,7 +12,7 @@
 
 import { createServer } from "node:http";
 import { spawn, execFile } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync, openSync, readSync, closeSync, fstatSync } from "node:fs";
+import { existsSync, statSync, readFileSync, writeFileSync, openSync, readSync, closeSync, fstatSync } from "node:fs";
 import { statfs } from "node:fs/promises";
 import { homedir, cpus, totalmem, freemem, hostname } from "node:os";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -88,7 +88,40 @@ function lerPergunta(texto) {
     if (/\?\s*$/.test(l) && pergunta.length > 8) break;
     if (pergunta.length > 240) break;
   }
+  if (!ops.length) { const m = lerMenu(linhas); if (m) return m; }
   return { texto: pergunta.slice(0, 300), opcoes: ops.slice(0, 9) };
+}
+
+// Menus sem número (o "confia nesta pasta?" do Claude Code): "❯ Opção marcada" e "  Outra",
+// logo acima de "Enter to confirm". Escolher = andar com as setas até ela e apertar Enter.
+function lerMenu(linhas) {
+  const rodape = linhas.findLastIndex(l => /enter to (confirm|select)/i.test(l));
+  if (rodape < 1) return null;
+  const itens = []; let cursor = -1;
+  for (let i = rodape - 1; i >= 0 && i > rodape - 12; i--) {
+    const l = linhas[i];
+    if (!l.trim()) { if (itens.length) break; continue; }
+    const m = l.match(/^\s*([❯>›])\s+(\S.*)$/) || l.match(/^\s{2,}(\S.*)$/);
+    if (!m) break;
+    const marcada = m.length === 3;
+    itens.unshift(marcada ? m[2].trim() : m[1].trim());
+    if (marcada) cursor = itens.length;  // conta de baixo; acerta abaixo
+  }
+  if (itens.length < 2 || cursor < 0) return null;
+  cursor = itens.length - cursor;  // índice de cima para baixo
+  const tela = linhas.join("\n");
+  const confianca = /Is this a project you created or one you trust/i.test(tela);
+  const pasta = (tela.match(/Accessing workspace:\s*\n\s*(\S[^\n]*)/i) || [])[1]?.trim() || "";
+  const traduz = t => !confianca ? t
+    : /^yes, i trust/i.test(t) ? "Sim, confio nesta pasta"
+    : /^no, continue without/i.test(t) ? "Não, continuar sem as permissões dela"
+    : /^no, exit/i.test(t) ? "Não, sair" : t;
+  let texto = "";
+  if (confianca) texto = `O Claude Code quer saber se você confia nesta pasta${pasta ? ` (${curto(pasta, 120)})` : ""}. Confiando, ele pode ler, editar e rodar arquivos nela${/pre-approves/i.test(tela) ? ", e usa as permissões que a pasta já traz" : ""}.`;
+  else for (let j = rodape - itens.length - 1; j >= 0 && j > rodape - 20; j--) { const l = linhas[j].trim(); if (l) { texto = l; break; } }
+  const sim = confianca ? itens.findIndex(t => /^yes, i trust/i.test(t)) : -1;
+  return { texto: texto.slice(0, 300), opcoes: itens.slice(0, 9).map((t, i) => ({ n: String(i + 1), texto: curto(traduz(t), 80) })),
+    menu: { cursor }, sugerida: sim >= 0 ? String(sim + 1) : null };
 }
 
 async function atualizarPergunta(t) {
@@ -115,18 +148,19 @@ function resumo() {
     if (!ehAgente(t)) continue;
     const onde = (t.labels && t.labels.where) || t.where || "";
     const [espaco, aba] = onde.split(" / ");
-    const p = perguntas.get(t.address);
+    const pend = pendentes.get(t.address);
+    const p = pend || perguntas.get(t.address);
     lista.push({
       address: t.address,
       app: t.status.app,
-      estado: t.status.state,              // working | blocked | done | idle | error
+      estado: pend ? "blocked" : t.status.state,  // working | blocked | done | idle | error
       desde: t.status_ms || null,
       titulo: t.title || "",
       sala: espaco || "Sem espaço",
       aba: aba || "",
       pasta: t.cwd || "",
       recepcao: ehRecepcao(t),
-      pergunta: t.status.state === "blocked" && p ? { texto: p.texto, opcoes: p.opcoes } : null,
+      pergunta: (pend || t.status.state === "blocked") && p ? { texto: p.texto, opcoes: p.opcoes, livre: p.livre || null, sugerida: p.sugerida || null } : null,
     });
   }
   lista.sort((a, b) => a.sala.localeCompare(b.sala) || a.address.localeCompare(b.address, undefined, { numeric: true }));
@@ -221,15 +255,40 @@ function dicaDaFerramenta(nome, ent = {}) {
   const alvo = ent.file_path || ent.path || ent.notebook_path || ent.pattern || ent.url || ent.query || ent.description || ent.command || ent.prompt || "";
   return curto(String(alvo).replace(/^.*[\\/](?=[^\\/]+$)/, ""), 70);
 }
-function mensagensDe(arquivo) {
+// AskUserQuestion: a pergunta do Claude Code com opções. O Herdr marca o agente como
+// "terminou" enquanto ela espera, então a pergunta pendente vem da conversa.
+function perguntaDe(ent) {
+  const qs = Array.isArray(ent?.questions) ? ent.questions : [];
+  const texto = qs.map(q => curto(q?.question, 300)).filter(Boolean).join("\n");
+  const q = qs.length === 1 && !qs[0]?.multiSelect ? qs[0] : null;
+  const opcoes = q && Array.isArray(q.options)
+    ? q.options.slice(0, 8).map((o, i) => ({ n: String(i + 1), texto: curto(o?.label, 80), desc: curto(o?.description, 200) })) : [];
+  // o Claude Code põe "Type something" logo depois das opções: é por ele que vai uma resposta livre
+  return { texto, opcoes, livre: opcoes.length ? String(opcoes.length + 1) : null };
+}
+function mensagensDe(arquivo, bytes) {
   const saida = [];
-  for (const linha of lerFim(arquivo).split("\n")) {
+  let pendente = null;  // { id, texto, opcoes, livre }
+  for (const linha of lerFim(arquivo, bytes).split("\n")) {
     if (!linha.trim()) continue;
     let o; try { o = JSON.parse(linha); } catch { continue; }
     if ((o.type !== "user" && o.type !== "assistant") || o.isSidechain || o.isMeta) continue;
     const c = o.message?.content;
     const partes = typeof c === "string" ? [{ type: "text", text: c }] : Array.isArray(c) ? c : [];
     for (const p of partes) {
+      if (p.type === "tool_result" && pendente && p.tool_use_id === pendente.id) {
+        const r = typeof p.content === "string" ? p.content : Array.isArray(p.content) ? p.content.map(x => x?.text || "").join(" ") : "";
+        const resp = [...r.matchAll(/"=\s*"([^"]*)"/g)].map(m => m[1].trim()).filter(Boolean).join("\n");
+        saida.push({ quem: "voce", tipo: "texto", texto: (resp || "Respondeu no app").slice(0, 2000), em: o.timestamp || null });
+        pendente = null;
+        continue;
+      }
+      if (p.type === "tool_use" && o.type === "assistant" && p.name === "AskUserQuestion") {
+        const q = perguntaDe(p.input);
+        pendente = { id: p.id, ...q };
+        saida.push({ quem: "agente", tipo: "texto", texto: q.texto || "Fez uma pergunta.", em: o.timestamp || null });
+        continue;
+      }
       if (p.type === "text") {
         const t = String(p.text || "").trim();
         if (!t || t.startsWith("<")) continue; // comandos internos e avisos do sistema
@@ -242,21 +301,60 @@ function mensagensDe(arquivo) {
       }
     }
   }
-  return saida.slice(-120);
+  return { mensagens: saida.slice(-120), pendente: pendente && { texto: pendente.texto, opcoes: pendente.opcoes, livre: pendente.livre } };
 }
-async function conversaDoAgente(address) {
+// O arquivo da conversa de um agente Claude Code: null se não for um, "" se ainda não tem.
+async function arquivoDaConversa(address) {
   const t = terminais.get(address);
   if (!t) throw new Error("Esse agente não está mais aberto.");
   const d = JSON.parse(await rodar(["get", address, "--json"]));
   const pid = d.foreground?.pid;
-  if (!pid || !(d.status?.app === "claude-code" || /^claude(\.exe)?$/i.test(d.foreground?.name || "")))
-    return { suportado: false, mensagens: [] };
+  if (!pid || !(d.status?.app === "claude-code" || /^claude(\.exe)?$/i.test(d.foreground?.name || ""))) return null;
   let sessao; try { sessao = JSON.parse(readFileSync(join(CLAUDE, "sessions", `${pid}.json`), "utf8")); } catch {}
-  if (!sessao?.sessionId || !/^[0-9a-f-]{8,64}$/i.test(sessao.sessionId)) return { suportado: true, mensagens: [] };
+  if (!sessao?.sessionId || !/^[0-9a-f-]{8,64}$/i.test(sessao.sessionId)) return "";
   const arq = join(CLAUDE, "projects", pastaCodificada(sessao.cwd || d.cwd), `${sessao.sessionId}.jsonl`);
-  if (!existsSync(arq)) return { suportado: true, mensagens: [] };
-  return { suportado: true, mensagens: mensagensDe(arq) };
+  return existsSync(arq) ? arq : "";
 }
+async function conversaDoAgente(address) {
+  const arq = await arquivoDaConversa(address);
+  if (arq === null) return { suportado: false, mensagens: [] };
+  if (!arq) return { suportado: true, mensagens: [] };
+  const { mensagens, pendente } = mensagensDe(arq);
+  marcarPendente(address, pendente);
+  return { suportado: true, mensagens };
+}
+
+// A cada 3 s vê se algum Claude Code parado está esperando resposta (AskUserQuestion).
+// Só relê a conversa quando o arquivo mudou.
+const pendentes = new Map();   // address -> { texto, opcoes, livre }
+const vistos = new Map();      // address -> { arq, mtime }
+function marcarPendente(address, p) {
+  const antes = JSON.stringify(pendentes.get(address) || null);
+  if (p) pendentes.set(address, p); else pendentes.delete(address);
+  if (antes !== JSON.stringify(p || null)) avisarClientes();
+}
+let olhando = false;
+async function olharPendentes() {
+  if (olhando) return; olhando = true;
+  try {
+    for (const t of [...terminais.values()]) {
+      // parado ou travado: a pergunta da conversa traz descrição e resposta livre, a da tela não
+      const parado = ehAgente(t) && t.status.app === "claude-code" && ["done", "idle", "blocked"].includes(t.status.state);
+      if (!parado) { if (pendentes.has(t.address)) marcarPendente(t.address, null); vistos.delete(t.address); continue; }
+      try {
+        const v = vistos.get(t.address);
+        const arq = v?.arq || await arquivoDaConversa(t.address);
+        if (!arq) continue;
+        const mtime = statSync(arq).mtimeMs;
+        if (v && v.mtime === mtime) continue;  // nada novo na conversa
+        vistos.set(t.address, { arq, mtime });
+        marcarPendente(t.address, mensagensDe(arq, 256 << 10).pendente);
+      } catch { vistos.delete(t.address); }
+    }
+    for (const a of [...pendentes.keys()]) if (!terminais.has(a)) pendentes.delete(a);
+  } finally { olhando = false; }
+}
+setInterval(olharPendentes, 3000);
 
 const acoes = {
   // ler a conversa do agente (só leitura)
@@ -265,9 +363,33 @@ const acoes = {
   async opcao({ address, n }) {
     const t = agenteVivo(address);
     if (!t) throw new Error("Esse agente não está mais aberto.");
-    if (t.status.state !== "blocked") throw new Error("Esse agente não está mais esperando resposta.");
+    if (t.status.state !== "blocked" && !pendentes.has(address)) throw new Error("Esse agente não está mais esperando resposta.");
     if (!/^[1-9]$/.test(String(n))) throw new Error("Opção inválida.");
+    const menu = !pendentes.has(address) && perguntas.get(address)?.menu;
+    if (menu) {
+      // menu sem número: anda da opção marcada até a escolhida e confirma
+      const passo = Number(n) - 1 - menu.cursor;
+      const teclas = Array(Math.abs(passo)).fill(passo > 0 ? "down" : "up");
+      await rodar(["keys", address, ...teclas, "enter"]);
+      perguntas.delete(address);
+      return "ok";
+    }
     await rodar(["keys", address, String(n)]);
+    if (pendentes.has(address)) { vistos.delete(address); marcarPendente(address, null); }
+    return "ok";
+  },
+  // responder uma pergunta com opções escrevendo outra coisa ("Type something" do Claude Code)
+  async livre({ address, texto }) {
+    const t = agenteVivo(address);
+    if (!t) throw new Error("Esse agente não está mais aberto.");
+    const p = pendentes.get(address);
+    if (!p?.livre) throw new Error("Essa pergunta não aceita resposta escrita aqui. Abra no app.");
+    texto = String(texto || "").replace(/[\r\n]+/g, " ").trim();
+    if (!texto || texto.length > 1000) throw new Error("Resposta vazia ou longa demais.");
+    await rodar(["keys", address, p.livre]);
+    await new Promise(ok => setTimeout(ok, 250));
+    await rodar(["send", "--force", address, texto]);
+    vistos.delete(address); marcarPendente(address, null);
     return "ok";
   },
   // mandar um recado de texto para um agente parado ou que terminou
