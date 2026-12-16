@@ -6,7 +6,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { checking, closeOverlay, knownAgents, pickFolder, props, run, spaces, theme } from "herdr";
+import { agents, checking, closeOverlay, knownAgents, pickFolder, props, run, spaces, theme } from "herdr";
 
 const RECENT = "abrir-projeto.recentes";
 const CHOICE = "abrir-projeto.agente";
@@ -59,14 +59,19 @@ export default class AbrirProjeto extends View {
   open(folder) {
     this.remember(folder);
     closeOverlay(props().overlay);
-    // Já tem um space desta pasta aqui? Vai pra ele em vez de abrir outro igual.
+    const argv = this.argv();
+    // Já tem um space desta pasta aqui? Não abre outro igual: se o agente escolhido já roda
+    // nele, vai até ele; se não (ex.: tem Claude e você escolheu o agy), abre uma aba nova
+    // com esse agente no mesmo space, na mesma pasta.
     const existing = spaces().find((s) => s.machine === null && s.folder && same(s.folder, folder));
     if (existing) {
-      run("space.select", { id: existing.id });
+      const running = agents().find((a) => a.space === existing.id && a.program?.key === this.choice);
+      if (running) run("agent.focus", { terminal: running.address });
+      else if (argv) run("tab.new", { space: existing.id, folder, argv });
+      else run("space.select", { id: existing.id });
       return;
     }
     const args = { folder, machine: "" };
-    const argv = this.argv();
     if (argv) args.argv = argv;
     run("space.new", args);
   }
