@@ -113,7 +113,7 @@ CSS = """
   .nova .lab-note { flex: 1; min-width: 160px; }
 """
 ler = lambda nome: open(os.path.join(AQUI, nome), encoding="utf-8").read()
-rep("</style>", CSS + ler("times-tela.css") + ler("memoria-tela.css") + ler("rotinas-tela.css") + ler("biblioteca-tela.css") + "</style>")
+rep("</style>", CSS + ler("times-tela.css") + ler("memoria-tela.css") + ler("rotinas-tela.css") + ler("biblioteca-tela.css") + ler("fluxos-tela.css") + "</style>")
 
 # ---------- "?" em vez de "!" e etiqueta compacta ----------
 rep('`<span class="bang${solid ? " solid" : ""}">!</span>`', '`<span class="bang${solid ? " solid" : ""}">?</span>`')
@@ -142,7 +142,7 @@ rep('listBtn.setAttribute("aria-pressed", false); customBtn.setAttribute("aria-p
 # ---------- topo: Recepção, Plantão e Máquinas, os painéis do Bees ----------
 rep('  <span class="spacer"></span>\n  <button class="ghost" id="listBtn"',
     '''  <span class="spacer"></span>
-  <button class="ghost" data-painel="times" aria-pressed="false" aria-controls="panel" aria-label="Times: vários agentes no mesmo pedido" title="Times" hidden>
+  <button class="ghost" data-painel="times" aria-pressed="false" aria-controls="panel" aria-label="Times: vários agentes no mesmo pedido" title="Times e fluxos" hidden>
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.2c0-.9.7-1.6 1.6-1.6h7.8c.9 0 1.6.7 1.6 1.6v5c0 .9-.7 1.6-1.6 1.6H7.2L4.4 13v-2.2h-.3c-.9 0-1.6-.7-1.6-1.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.4 6.7h5.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="lbt">Times</span><span class="cnt" id="tmCnt" hidden></span></button>
   <button class="ghost" data-painel="recepcao" aria-pressed="false" aria-controls="panel" aria-label="Recepção: pedir algo a um agente" title="Recepção" hidden>
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 11.5a5 5 0 0 1 10 0M2 11.5h12M8 6.5v-1.5M6.8 5h2.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="lbt">Recepção</span></button>
@@ -225,7 +225,7 @@ function aplicar(d) {
   initialNow();
   if (panelMode === "recepcao" && recepcaoViva()) select(recepcaoViva());
   if (panelMode === "grupo") pintarGrupo();
-  chegouTimes(d.times);
+  chegouTimes(d.times); chegouFluxos(d.fluxos);
   for (const a of agents) if (a.recado && recadosVistos.get(a.address) !== a.recado.em) {
     recadosVistos.set(a.address, a.recado.em);
     voar(agents.find(x => x.address === a.recado.de), a);
@@ -297,7 +297,7 @@ function chatHTML(d) {
     if (m.tipo === "ferramenta") { ferr.push(m); continue; }
     fecha();
     const t = m.texto.length > 1800 ? m.texto.slice(0, 1800) + "…" : m.texto;
-    if (m.time) { out.push(`<div class="msg ele rec"><span class="gq">Time ${esc(m.time)}</span>${leve(t)}</div>`); continue; }
+    if (m.time) { out.push(`<div class="msg ele rec"><span class="gq">${m.fluxo ? "Fluxo" : "Time"} ${esc(m.time)}</span>${leve(t)}</div>`); continue; }
     out.push(`<div class="msg ${m.quem === "voce" ? "eu" : "ele"}${m.novo ? " novo" : ""}">${leve(t)}</div>`);
   }
   fecha();
@@ -342,7 +342,7 @@ function enviar(a, acao, extra, ok, btn) {
 const recepcaoViva = () => agents.find(a => a.recepcao);
 function marcarPaineis(mode) {
   document.querySelectorAll("[data-painel]").forEach(b => b.setAttribute("aria-pressed",
-    mode === b.dataset.painel || (b.dataset.painel === "times" && ["time", "timeForm", "grupo"].includes(mode)) || (b.dataset.painel === "recepcao" && mode === "detail" && !!selected?.recepcao)));
+    mode === b.dataset.painel || (b.dataset.painel === "times" && ["time", "timeForm", "grupo", "fluxos", "fluxo", "fluxoForm"].includes(mode)) || (b.dataset.painel === "recepcao" && mode === "detail" && !!selected?.recepcao)));
 }
 function cabecaPainel(titulo) {
   pTitle.textContent = titulo; selected = null; filter = null;
@@ -503,7 +503,7 @@ function grupoHTML() {
   return grupoMsgs.map(m => {
     const t = m.texto.replace(/^\(no grupo\)\s*/, "");
     const curto = t.length > 900 ? t.slice(0, 900) + "…" : t;
-    if (m.time) return `<div class="msg ele rec"><span class="gq">Time ${esc(m.time)} → ${esc(m.nome)}</span>${leve(curto)}</div>`;
+    if (m.time) return `<div class="msg ele rec"><span class="gq">${m.fluxo ? "Fluxo" : "Time"} ${esc(m.time)} → ${esc(m.nome)}</span>${leve(curto)}</div>`;
     if (m.recepcao) return `<div class="msg ele rec"><span class="gq">Recepção → ${esc(m.nome)}</span>${leve(curto)}</div>`;
     return m.voce
       ? `<div class="msg eu"><span class="gq">Você → ${esc(m.nome)}</span>${leve(curto)}</div>`
@@ -609,7 +609,7 @@ function ligarEquipe(a) {
     api("mudarSetor", { address: a.address, setor: setorS.value }).then(() => toast(`${a.name} foi para ${setorS.value}.`)).catch(e => toast(e.message));
   };
 }
-const PAINEIS = { biblioteca: showBiblioteca, times: showTimes, recepcao: showRecepcao, plantao: showPlantao, maquinas: showMaquinas };
+const PAINEIS = { biblioteca: showBiblioteca, times: from => fluxos.some(fxChama) && !times.some(tmNovidade) ? showFluxos(from) : showTimes(from), recepcao: showRecepcao, plantao: showPlantao, maquinas: showMaquinas };
 document.querySelectorAll("[data-painel]").forEach(b => {
   b.hidden = !LIVE;
   b.onclick = () => (b.getAttribute("aria-pressed") === "true") ? closePanel() : PAINEIS[b.dataset.painel](b);
@@ -626,7 +626,7 @@ function contarPlantao(lista) {
 if (LIVE) { const olhar = () => api("plantao", {}).then(({ dados }) => { pl.rotinas = dados.rotinas; contarPlantao(dados.rotinas); }).catch(() => {}); olhar(); setInterval(olhar, 10000);
   const bibOlhar = () => { if (!["biblioteca", "arquivos"].includes(panelMode)) carregarBiblioteca().catch(() => {}); }; bibOlhar(); setInterval(bibOlhar, 10000); }
 """
-rep("// ================= vida =================", LIVEJS.replace("// ---- Equipe: nome e setor", ler("times-tela.js") + ler("memoria-tela.js") + ler("rotinas-tela.js") + ler("biblioteca-tela.js") + "// ---- Equipe: nome e setor", 1) + "\n// ================= vida =================")
+rep("// ================= vida =================", LIVEJS.replace("// ---- Equipe: nome e setor", ler("times-tela.js") + ler("memoria-tela.js") + ler("rotinas-tela.js") + ler("biblioteca-tela.js") + ler("fluxos-tela.js") + "// ---- Equipe: nome e setor", 1) + "\n// ================= vida =================")
 
 rep("""makeAgents(14);
 setHeaderLogo();
@@ -703,6 +703,6 @@ import shutil
 MOD = os.path.join(AQUI, "..", "defaults", "mods", "escritorio")
 if os.path.isdir(MOD):
     open(os.path.join(MOD, "index.html"), "w", encoding="utf-8").write(h)
-    for f in ("ponte.mjs", "times.mjs", "memoria.mjs", "biblioteca.mjs", "icone.png", "icone-512.png"):
+    for f in ("ponte.mjs", "times.mjs", "entrega.mjs", "fluxos.mjs", "memoria.mjs", "biblioteca.mjs", "icone.png", "icone-512.png"):
         shutil.copyfile(os.path.join(AQUI, f), os.path.join(MOD, f))
     print("ok: copiado para defaults/mods/escritorio")

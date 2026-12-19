@@ -100,7 +100,7 @@ test("agente fechado no meio e recado perdido", async (t) => {
   const m = mundo(t), id = time(m);
   m.times.enviar({ time: id, texto: "x" }); await m.passa(); m.ags.get("bento").estado = "idle"; m.recados[0].id = "outro";
   await m.passa(); await m.passa(31000); await m.passa(); assert.equal(m.recados.length, 2);
-  await m.passa(); m.ags.delete("bento"); await m.passa(); await m.passa(9000); assert.match(m.canal(id).at(-1), /fechado no meio/);
+  await m.passa(); m.ags.delete("bento"); await m.passa(); await m.passa(9000); assert.match(m.canal(id).at(-1), /fechou antes de terminar/);
 });
 test("continua de onde parou quando a ponte reinicia", async (t) => {
   const m = mundo(t), id = time(m);

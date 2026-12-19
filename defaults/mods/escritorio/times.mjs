@@ -5,16 +5,11 @@
 //
 // Cada time é um arquivo em <casa>/times/<id>.json, com a conversa do canal. Nada disso vai para log.
 import { mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
-import { randomBytes } from "node:crypto";
 import { join } from "node:path";
+import { ATIVAS, FIM, INI, corta, criarEntrega, igual, linha, marca, novoId, semBagunca } from "./entrega.mjs";
+export { marca };
 
 const MAX_MEMBROS = 8, MAX_PARTES = 6, MAX_RODADAS = 3, MAX_MENSAGENS = 300;
-const ABRIR_ATE = 120000, ASSENTAR = 4000, SEM_RESPOSTA = 12000, SEM_SINAL = 30000;
-const novoId = () => randomBytes(4).toString("hex");
-const corta = (s, n) => { s = String(s ?? "").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
-const linha = (s, n) => corta(String(s ?? "").replace(/\s+/g, " "), n);
-const igual = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-const ATIVAS = new Set(["fila", "abrindo", "trabalhando"]);
 
 /** Separa o que a pessoa coordenadora disse das partes que ela passou ("PASSAR PARA Nina: …"). */
 export function lerPassagens(texto, nomes) {
@@ -30,15 +25,12 @@ export function lerPassagens(texto, nomes) {
   return { fala: fala.join("\n").trim(), partes: partes.map((p) => ({ ...p, texto: p.texto.trim() })).filter((p) => p.texto) };
 }
 
-// Todo recado do time começa com esta marca: é por ela que a ponte acha a resposta na conversa.
-export const marca = (id) => `[time #${id}]`;
-const INI = "Pedido:\n", FIM = "\n\n(Como o time funciona)";
 /** No chat do agente, o recado do time aparece só com o pedido, sem as instruções. */
 export function recadoCurto(texto) {
-  const m = String(texto).match(/^\[time #[0-9a-f]{8}\] (?:Time|Partes) "([^"]*)"/);
+  const m = String(texto).match(/^\[time #[0-9a-f]{8}\] (Time|Partes|Fluxo) "([^"]*)"/);
   if (!m) return null;
   const a = texto.indexOf(INI), b = texto.lastIndexOf(FIM);
-  return { time: m[1], texto: a < 0 ? "As partes voltaram. Junte tudo no resultado." : texto.slice(a + INI.length, b > a ? b : undefined) };
+  return { time: m[2], ...(m[1] === "Fluxo" ? { fluxo: true } : {}), texto: a < 0 ? "As partes voltaram. Junte tudo no resultado." : texto.slice(a + INI.length, b > a ? b : undefined) };
 }
 
 /**
@@ -52,7 +44,8 @@ export function recadoCurto(texto) {
  *   arquivo(chave, id)  -> caminho onde ele deve escrever, para programas de conversa ilegível; null no Claude Code
  *   avisar()            -> algo mudou na tela
  */
-export function criarTimes({ casa, mundo, agora = Date.now }) {
+export function criarTimes({ casa, mundo, agora = Date.now, entrega = criarEntrega({ mundo, agora }) }) {
+  const { andarParte, pararPartes, novaParte, estadoVisivel } = entrega;
   const PASTA = join(casa, "times");
   const times = new Map();
   try {
@@ -72,8 +65,8 @@ export function criarTimes({ casa, mundo, agora = Date.now }) {
   const acharTime = (id) => { const t = times.get(String(id)); if (!t) throw new Error("Esse time não existe mais."); return t; };
   const nomeDe = (t, chave) => mundo.conhecer(chave)?.nome || t.membros.find((m) => m.chave === chave)?.nome || "Agente";
   const dizer = (t, m) => { t.mensagens.push({ id: novoId(), em: agora(), ...m }); if (t.mensagens.length > MAX_MENSAGENS) t.mensagens.splice(0, t.mensagens.length - MAX_MENSAGENS); };
-  const novaParte = (quem, texto) => ({ id: novoId(), quem, texto, estado: "fila", em: agora() });
   const ativas = (p) => [p.vez, ...p.partes].filter((x) => x && ATIVAS.has(x.estado));
+  entrega.registrar(() => [...times.values()].flatMap((t) => t.pedidos.flatMap(ativas)));
 
   function limparCampos({ nome, instrucoes, membros, coordena }, t) {
     nome = String(nome ?? "").replace(/[\u0000-\u001f<>"`]/g, "").replace(/\s+/g, " ").trim().slice(0, 40);
@@ -100,11 +93,7 @@ export function criarTimes({ casa, mundo, agora = Date.now }) {
     return t.mensagens.filter((m) => m.em > desde && m.de !== quem && m.para !== quem && m.tipo !== "aviso").slice(-8)
       .map((m) => `- ${m.de === "voce" ? "A pessoa" : nomeDe(t, m.de)}${m.para ? ` para ${nomeDe(t, m.para)}` : ""}: ${linha(m.texto, 500)}`).join("\n");
   }
-  function ondeResponder(parte) {
-    const arq = mundo.arquivo(parte.quem, parte.id);
-    return arq ? `Escreva sua resposta completa, em Markdown, no arquivo ${arq} (crie o arquivo). É esse arquivo que o time lê.` : "Responda aqui mesmo: sua última mensagem é o que o time lê.";
-  }
-  const semBagunca = "Não abra outros agentes nem mande mensagens pelo hc: o Bees cuida disso.";
+  const ondeResponder = (parte) => entrega.ondeResponder(parte, "o time");
   function comoPassar(t, parte) {
     const um = t.membros.find((m) => m.chave !== parte.quem);
     return `Se outra pessoa do time fizer melhor uma parte, termine sua resposta com as passagens, uma para cada parte, neste formato:\n`
@@ -132,70 +121,6 @@ export function criarTimes({ casa, mundo, agora = Date.now }) {
     blocos.push(INI + corta(parte.texto, 8000) + FIM);
     blocos.push(ondeResponder(parte) + " " + (coordena ? comoPassar(t, parte) : "Faça só esta parte.") + "\n" + semBagunca + " Fale em português do Brasil.");
     return blocos.join("\n\n");
-  }
-
-  // ---------------- o andamento ----------------
-  function ocupado(chave) {  // um agente faz uma coisa de cada vez, mesmo estando em dois times
-    for (const t of times.values()) for (const p of t.pedidos) for (const x of ativas(p)) if (x.quem === chave && x.estado === "trabalhando") return true;
-    return false;
-  }
-  function falhar(parte, motivo) { parte.estado = "erro"; parte.motivo = motivo; parte.fim = agora(); }
-
-  const enviando = new Set();  // recados saindo agora
-  async function andarParte(t, p, parte) {
-    const a = mundo.achar(parte.quem);
-    if (parte.estado === "fila" || parte.estado === "abrindo") {
-      if (!a) {
-        if (parte.estado === "fila") {
-          parte.estado = "abrindo"; parte.abriuEm = agora();
-          mundo.abrir(parte.quem).catch((e) => { if (parte.estado === "abrindo") falhar(parte, e.message); });
-          return true;
-        }
-        if (agora() - parte.abriuEm > ABRIR_ATE) { falhar(parte, "não abriu a tempo"); return true; }
-        return false;
-      }
-      if (!["idle", "done"].includes(a.estado) || a.perguntando || ocupado(parte.quem)) { delete parte.livreEm; return false; }
-      if (parte.estado === "abrindo") {  // acabou de abrir: espera assentar para o recado não se perder
-        if (!parte.livreEm) { parte.livreEm = agora(); return false; }
-        if (agora() - parte.livreEm < ASSENTAR) return false;
-      }
-      const texto = recado(t, p, parte);
-      parte.estado = "trabalhando"; parte.mandadaEm = agora(); parte.trabalhou = false;
-      (t.vistos ??= {})[parte.quem] = agora();
-      // Sem esperar aqui: o envio aguarda quem estiver digitando no terminal, e os outros times não podem parar por isso.
-      enviando.add(parte.id);
-      mundo.mandar(a.address, texto)
-        .catch((e) => { if (parte.estado === "trabalhando") falhar(parte, "não recebeu o recado: " + linha(e.message, 120)); })
-        .finally(() => { enviando.delete(parte.id); parte.mandadaEm = agora(); });
-      return true;
-    }
-    // trabalhando
-    if (enviando.has(parte.id)) return false;
-    if (!a) { if (!parte.sumiuEm) { parte.sumiuEm = agora(); return false; } if (agora() - parte.sumiuEm < 8000) return false; falhar(parte, "o agente foi fechado no meio"); return true; }
-    delete parte.sumiuEm;
-    if (a.estado === "working") { parte.trabalhou = true; delete parte.paradoEm; return false; }
-    if (a.perguntando || a.estado === "blocked") { delete parte.paradoEm; return false; }
-    if (!parte.paradoEm) parte.paradoEm = agora();
-    const r = await mundo.resposta(a.address, parte.id, parte.quem);
-    if (parte.estado !== "trabalhando") return true;  // pararam enquanto eu lia
-    if (r?.falha) { falhar(parte, r.falha); return true; }
-    if (r?.texto) { parte.estado = "pronta"; parte.resposta = r.texto; parte.fim = agora(); return true; }
-    const parado = agora() - Math.max(parte.paradoEm, parte.mandadaEm);
-    if (a.estado === "error" && parado > 5000) { falhar(parte, "parou com erro"); return true; }
-    // O recado nem chegou (o agente ainda estava abrindo): manda de novo, uma vez.
-    if (r && !r.chegou && !parte.trabalhou && !parte.repetiu && parado > SEM_SINAL) { parte.repetiu = true; parte.estado = "fila"; return true; }
-    if ((parte.trabalhou || r?.chegou) && parado > SEM_RESPOSTA) {
-      const arq = mundo.arquivo(parte.quem, parte.id);
-      if (arq && !parte.lembrei) {
-        parte.lembrei = true; parte.trabalhou = false; parte.mandadaEm = agora(); delete parte.paradoEm;
-        try { await mundo.mandar(a.address, `Faltou escrever a resposta no arquivo ${arq}. Escreva nele agora.`); } catch {}
-        return true;
-      }
-      if (r?.resto) { parte.estado = "pronta"; parte.resposta = r.resto; parte.fim = agora(); return true; }
-      falhar(parte, "terminou sem escrever uma resposta"); return true;
-    }
-    if (parado > SEM_SINAL * 4) { falhar(parte, "não começou a trabalhar"); return true; }
-    return false;
   }
 
   function andarPedido(t, p) {
@@ -233,7 +158,7 @@ export function criarTimes({ casa, mundo, agora = Date.now }) {
       for (const t of [...times.values()]) {
         let mudou = false;
         for (const p of [...t.pedidos]) {
-          for (const x of ativas(p)) { if (p.fim) break; const antes = x.estado; if (await andarParte(t, p, x) || x.estado !== antes) mudou = true; }
+          for (const x of ativas(p)) { if (p.fim) break; const antes = x.estado; if (await andarParte(x, () => { const r = recado(t, p, x); (t.vistos ??= {})[x.quem] = agora(); return r; }) || x.estado !== antes) mudou = true; }
           while (!p.fim && andarPedido(t, p)) mudou = true;
         }
         if (t.pedidos.some((p) => p.fim)) { t.pedidos = t.pedidos.filter((p) => !p.fim); mudou = true; }
@@ -242,29 +167,11 @@ export function criarTimes({ casa, mundo, agora = Date.now }) {
     } finally { andando = false; }
   }
 
-  // Se o recado acabou de sair, o agente pode ainda nem ter começado: espera ele começar para parar.
-  async function interromper(x, cedo) {
-    for (let i = 0; i < (cedo ? 30 : 1); i++) {
-      const a = mundo.achar(x.quem);
-      if (a && !enviando.has(x.id) && (a.estado === "working" || a.perguntando || a.estado === "blocked")) return mundo.interromper(a.address).catch(() => {});
-      if (cedo) await new Promise((ok) => setTimeout(ok, 400));
-    }
-  }
-  function pararPartes(lista) {
-    for (const x of lista) {
-      const trabalhava = x.estado === "trabalhando";
-      x.estado = "parada"; x.fim = agora();
-      if (trabalhava) interromper(x, !x.trabalhou && agora() - x.mandadaEm < 20000);
-    }
-  }
-
   // ---------------- o que aparece ----------------
   function andamento(t, p) {
     const deQuem = (x) => {
       const a = mundo.achar(x.quem), c = mundo.conhecer(x.quem);
-      const estado = x.estado === "trabalhando" && a && (a.perguntando || a.estado === "blocked") ? "pergunta"
-        : x.estado === "fila" && a && a.estado === "working" ? "ocupado" : x.estado;
-      return { id: x.id, quem: x.quem, nome: nomeDe(t, x.quem), cara: a?.cara || c?.cara || "", address: a?.address || null, resumo: linha(x.texto, 160), estado, desde: x.mandadaEm || x.em };
+      return { id: x.id, quem: x.quem, nome: nomeDe(t, x.quem), cara: a?.cara || c?.cara || "", address: a?.address || null, resumo: linha(x.texto, 160), estado: estadoVisivel(x), desde: x.mandadaEm || x.em };
     };
     const contam = p.partes;
     return { id: p.id, texto: linha(p.texto, 160), em: p.em, cuida: nomeDe(t, p.quem), prontas: contam.filter((x) => !ATIVAS.has(x.estado)).length, total: contam.length,

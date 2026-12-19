@@ -7,9 +7,9 @@ const pilha = (membros, tam) => `<span class="pilha">${membros.slice(0, 4).map(m
 const tmNovidade = t => !!t.ultima && tmVistos[t.id] !== t.ultima.id;
 function tmVer(t) { if (!t?.ultima || tmVistos[t.id] === t.ultima.id) return; tmVistos[t.id] = t.ultima.id; try { localStorage.setItem("bees-times-vistos", JSON.stringify(tmVistos)); } catch {} contarTimes(); }
 function contarTimes() {
-  const n = times.filter(t => tmNovidade(t) && t.id !== timeAberto).length;
+  const esperam = fluxos.filter(fxChama).length, novas = times.filter(t => tmNovidade(t) && t.id !== timeAberto).length, n = novas + esperam;
   tmCnt.hidden = !n; tmCnt.textContent = n;
-  document.querySelector("[data-painel=times]").setAttribute("aria-label", `Times: vários agentes no mesmo pedido${n ? `, ${n} com resposta nova` : ""}`);
+  document.querySelector("[data-painel=times]").setAttribute("aria-label", `Times e fluxos: vários agentes no mesmo pedido${novas ? `, ${novas} com resposta nova` : ""}${esperam ? `, ${esperam} ${esperam > 1 ? "fluxos esperam" : "fluxo espera"} você` : ""}`);
 }
 let timesAntes = null;
 function chegouTimes(lista) {
@@ -43,11 +43,11 @@ function pintarTimes() {
 function showTimes(from) {
   timeAberto = null;
   openPanel("times", from); cabecaPainel("Times"); panel.classList.add("chatting");
-  pBody.innerHTML = `<div class="pnl"><div id="tmLista" class="tml"></div>
+  pBody.innerHTML = `<div class="pnl">${fxAbas("times")}<div id="tmLista" class="tml"></div>
     <button class="primary" id="tmNovo">Novo time</button>
     <div class="tml fim"><button class="tmc" id="tmTodos"><span class="tmt"><span class="nm">Todos</span><span class="sub">A conversa de todo mundo, com a Recepção distribuindo os pedidos</span></span></button></div></div>`;
   tmLista.onclick = e => { const b = e.target.closest("[data-time]"); if (b) showTime(b.dataset.time); };
-  tmNovo.onclick = () => formTime(null);
+  tmNovo.onclick = () => formTime(null); fxLigarAbas();
   tmTodos.onclick = () => showGrupo();
   pintarTimes(); contarTimes(); focusTitle();
 }

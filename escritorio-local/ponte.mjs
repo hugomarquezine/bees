@@ -19,6 +19,8 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { esquecer, itens, lembrar } from "./memoria.mjs";
+import { criarEntrega } from "./entrega.mjs";
+import { criarFluxos } from "./fluxos.mjs";
 import { criarTimes, marca, recadoCurto } from "./times.mjs";
 import * as biblioteca from "./biblioteca.mjs";
 
@@ -26,7 +28,7 @@ const DIR = dirname(fileURLToPath(import.meta.url));
 const PORTA = Number((process.argv.find(a => a.startsWith("--porta=")) || "--porta=47900").split("=")[1]);
 const TOKEN = randomBytes(24).toString("hex");
 // Versão = impressão do próprio arquivo: quando o Bees atualiza, a ponte nova troca a velha.
-const VERSAO = createHash("sha256").update(readFileSync(fileURLToPath(import.meta.url))).update(readFileSync(join(DIR, "times.mjs"))).update(readFileSync(join(DIR, "memoria.mjs"))).digest("hex").slice(0, 12);
+const VERSAO = ["ponte", "times", "entrega", "fluxos", "memoria", "biblioteca"].reduce((h, f) => h.update(readFileSync(join(DIR, f + ".mjs"))), createHash("sha256")).digest("hex").slice(0, 12);
 const HC = process.env.HC_BIN || "hc";
 const arg = (nome) => { const a = process.argv.find(x => x.startsWith(`--${nome}=`)); return a ? a.slice(nome.length + 3) : null; };
 const CASA = arg("casa") || join(homedir(), ".config", "bees");
@@ -146,7 +148,7 @@ function ehRecepcao(t) {
 }
 
 function resumo() {
-  const lista = [], noTime = times.trabalhando();
+  const lista = [], noTime = new Set([...times.trabalhando(), ...fluxos.trabalhando()]);
   for (const t of terminais.values()) {
     if (!ehAgente(t)) continue;
     const onde = (t.labels && t.labels.where) || t.where || "";
@@ -174,7 +176,7 @@ function resumo() {
     });
   }
   lista.sort((a, b) => a.sala.localeCompare(b.sala) || a.nome.localeCompare(b.nome) || a.address.localeCompare(b.address, undefined, { numeric: true }));
-  return { versao, agentes: lista, setores: equipe.setores, times: times.resumo(), em: Date.now() };
+  return { versao, agentes: lista, setores: equipe.setores, times: times.resumo(), fluxos: fluxos.resumo(), em: Date.now() };
 }
 
 function avisarClientes() {
@@ -199,7 +201,7 @@ async function aplicarFoto(lista) {
   terminais = novo;
   await Promise.all(leituras.map(atualizarPergunta));
   avisarClientes();
-  times.andar();
+  times.andar(); fluxos.andar().catch(() => {});
 }
 
 // Quem mandou o último recado para este agente: a Recepção ("Pedido que chegou pela Recepção")
@@ -355,7 +357,7 @@ async function conversaDoAgente(address) {
   marcarPendente(address, pendente);
   return { suportado: true, mensagens: mensagens.map(m => {
     const r = m.quem === "voce" && recadoCurto(m.texto);
-    return r ? { ...m, time: r.time, texto: r.texto } : m;
+    return r ? { ...m, time: r.time, fluxo: r.fluxo, texto: r.texto } : m;
   }) };
 }
 
@@ -796,7 +798,7 @@ Object.assign(acoes, {
       {
         // O recado que a Recepção passou chega como se fosse seu: mostra de onde veio.
         const doTime = m.quem === "voce" && recadoCurto(m.texto);
-        if (doTime) { itens.push({ address: t.address, nome: quem, time: doTime.time, texto: doTime.texto.slice(0, 1500), em: m.em }); continue; }
+        if (doTime) { itens.push({ address: t.address, nome: quem, time: doTime.time, fluxo: doTime.fluxo, texto: doTime.texto.slice(0, 1500), em: m.em }); continue; }
         const daRecepcao = m.quem === "voce" && /^Pedido que chegou pela Recepção:\s*/i.test(m.texto);
         itens.push({ address: t.address, nome: quem, voce: m.quem === "voce" && !daRecepcao, recepcao: daRecepcao,
           texto: (daRecepcao ? m.texto.replace(/^Pedido que chegou pela Recepção:\s*/i, "") : m.texto).slice(0, 1500), em: m.em });
@@ -847,7 +849,7 @@ function porQueParou(t) {
   if (m) return `bateu no limite de uso do Claude, que volta às ${m[1].trim()}`;
   return /limit/i.test(t) ? "bateu no limite de uso do Claude" : /log ?in|authenticat/i.test(t) ? "precisa entrar de novo na conta do Claude" : "parou com erro do programa. Veja no terminal dele";
 }
-const times = criarTimes({ casa: CASA, mundo: {
+const mundo = {
   avisar: () => avisarClientes(),
   achar(chave) {
     const t = acharPorChave(chave);
@@ -900,8 +902,11 @@ const times = criarTimes({ casa: CASA, mundo: {
     if (ult?.falhou) return { chegou: true, falha: porQueParou(ult.texto) };
     return { chegou: true, texto: ult?.tipo === "texto" ? ult.texto : "", resto: dele.findLast(m => m.tipo === "texto")?.texto || "" };
   },
-} });
-setInterval(() => times.andar().catch(e => console.error("[ponte] times:", e.message)), 1500);
+};
+// Uma entrega só para os dois: assim um agente nunca recebe um time e um fluxo ao mesmo tempo.
+const entrega = criarEntrega({ mundo });
+const times = criarTimes({ casa: CASA, mundo, entrega }), fluxos = criarFluxos({ casa: CASA, mundo, entrega });
+for (const [nome, x] of Object.entries({ times, fluxos })) setInterval(() => x.andar().catch(e => console.error(`[ponte] ${nome}:`, e.message)), 1500);
 Object.assign(acoes, {
   async time(d) { return times.conversa(d); },
   async timeCriar(d) { return times.criar(d); },
@@ -910,7 +915,14 @@ Object.assign(acoes, {
   async timeParar(d) { return times.parar(d); },
   async timeLimpar(d) { return times.limpar(d); },
   async timeApagar(d) { return times.apagar(d); },
-  // Quem pode entrar num time: os agentes abertos e os que você já criou.
+  async fluxo(d) { return fluxos.ver(d); },
+  async fluxoCriar(d) { return fluxos.criar(d); },
+  async fluxoMudar(d) { return fluxos.mudar(d); },
+  async fluxoRodar(d) { return fluxos.rodar(d); },
+  async fluxoResponder(d) { return fluxos.responder(d); },
+  async fluxoParar(d) { return fluxos.parar(d); },
+  async fluxoApagar(d) { return fluxos.apagar(d); },
+  // Quem pode entrar num time ou num fluxo: os agentes abertos e os que você já criou.
   async timeGente() {
     const lista = new Map();
     lerFichas();
@@ -922,7 +934,7 @@ Object.assign(acoes, {
     return { gente: [...lista.values()] };
   },
 });
-const DO_TIME = ["time", "timeCriar", "timeMudar", "timeEnviar", "timeParar", "timeLimpar", "timeApagar", "timeGente"];
+const DO_TIME = ["time", "timeCriar", "timeMudar", "timeEnviar", "timeParar", "timeLimpar", "timeApagar", "timeGente", "fluxo", "fluxoCriar", "fluxoMudar", "fluxoRodar", "fluxoResponder", "fluxoParar", "fluxoApagar"];
 
 const PAINEIS = new Set(["recepcao", "plantao", "maquinas", "escritorio", "ilha", "novo-agente"]);
 const DA_BIBLIOTECA = ["biblioteca", "bibliotecaVer", "bibliotecaApagar", "bibliotecaDesfazer", "bibliotecaPasta", "bibliotecaAbrir", "bibliotecaMostrar"];
@@ -1040,7 +1052,8 @@ const servidor = createServer(async (req, res) => {
     const nome = url.pathname.slice(5);
     if (!Object.hasOwn(acoes, nome)) { res.writeHead(404); return res.end(); }
     let corpo = "";
-    for await (const c of req) { corpo += c; if (corpo.length > 8000) { res.writeHead(413); return res.end(); } }
+    const cabe = nome === "fluxoCriar" || nome === "fluxoMudar" ? 160000 : 8000;  // um fluxo tem até 12 etapas escritas
+    for await (const c of req) { corpo += c; if (corpo.length > cabe) { res.writeHead(413); return res.end(); } }
     let dados; try { dados = JSON.parse(corpo || "{}"); } catch { res.writeHead(400); return res.end(); }
     if (!SEM_AGENTE.has(nome) && !ADDR.test(String(dados.address || ""))) { res.writeHead(400); return res.end(); }
     try {

@@ -1548,6 +1548,9 @@ in a tab with the agent's name; an open space for that folder is reused.
 - Teams are in `times/<id>.json`, owned by the bridge (it rewrites them): do not
   edit them. An agent in a team gets messages starting with `[time #…]`; it hands
   a part over by ending its answer with `PASSAR PARA Nome: …`.
+- Flows are in `fluxos/<id>.json`, also owned by the bridge: do not edit them
+  while the Escritório is open. Never answer a "Você confere" step for the
+  person: approving is always theirs.
 
 ## The Ilha
 

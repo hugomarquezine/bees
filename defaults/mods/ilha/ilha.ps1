@@ -243,6 +243,12 @@ function Juntar-Times($foto) {
     [pscustomobject]@{ address = "time:$($_.id)"; nome = $_.nome; estado = $(if ($p.Count) { "working" } else { "idle" }); desde = $(if ($p.Count) { $p[0].em } else { $_.ultima.em })
       papel = "Time"; espaco = (@($_.membros | ForEach-Object { $_.nome }) -join ", "); cara = ""; time = $_ }
   })
+  # O fluxo também: rodando ele trabalha, e na sua etapa ele chama como um agente que fez uma pergunta.
+  $lista += @($foto.fluxos | Where-Object { $_ -and ($_.situacao.estado -in "andando", "sua", "erro" -or ($_.situacao.estado -eq "pronto" -and $_.situacao.em -gt $meia)) } | ForEach-Object {
+    $sit = $_.situacao; $espera = $sit.estado -in "sua", "erro"
+    [pscustomobject]@{ address = "fluxo:$($_.id)"; nome = $_.nome; estado = $(if ($espera) { "blocked" } elseif ($sit.estado -eq "andando") { "working" } else { "idle" }); desde = $sit.em
+      papel = "Fluxo"; espaco = (@($_.membros | ForEach-Object { $_.nome }) -join ", "); cara = ""; fluxo = $_; pergunta = $(if ($espera) { [pscustomobject]@{ texto = $sit.texto; vez = $sit.vez } }) }
+  })
   @($lista + @($foto.agentes | Where-Object { $_ -and -not ($_.noTime -and $_.estado -notin "blocked", "error") }))
 }
 
@@ -313,9 +319,10 @@ function Imagem($arq) {
 }
 function Cara($a, $tam) {
   $g = New-Object Windows.Controls.Grid; $g.Width = $tam; $g.Height = $tam; $g.VerticalAlignment = "Center"
-  if ($a.time) {  # um time: dois dos bichinhos dele, um na frente do outro
+  if ($a.time -or $a.fluxo) {  # um time ou um fluxo: dois dos bichinhos dele, um na frente do outro
     $i = 0
-    foreach ($m in @($a.time.membros | Select-Object -First 2)) { $k = Cara $m ($tam * 0.68); $k.HorizontalAlignment = $(if ($i) { "Right" } else { "Left" }); $k.VerticalAlignment = $(if ($i) { "Bottom" } else { "Top" }); [void]$g.Children.Add($k); $i++ }
+    if ($a.fluxo -and @($a.fluxo.membros).Count -eq 1) { return Cara $a.fluxo.membros[0] $tam }
+    foreach ($m in @($(if ($a.time) { $a.time } else { $a.fluxo }).membros | Select-Object -First 2)) { $k = Cara $m ($tam * 0.68); $k.HorizontalAlignment = $(if ($i) { "Right" } else { "Left" }); $k.VerticalAlignment = $(if ($i) { "Bottom" } else { "Top" }); [void]$g.Children.Add($k); $i++ }
     return $g
   }
   if ([string]$a.cara -match '^([a-z]+)-([a-z]+)-([a-z]+)$') {
@@ -336,7 +343,7 @@ function Cara($a, $tam) {
 function Turma($lista) {
   $p = New-Object Windows.Controls.StackPanel; $p.Orientation = "Horizontal"
   $n = 0
-  $lista = @($lista | ForEach-Object { if ($_.time) { $_.time.membros } else { $_ } })
+  $lista = @($lista | ForEach-Object { if ($_.time) { $_.time.membros } elseif ($_.fluxo) { $_.fluxo.membros } else { $_ } })
   foreach ($a in @($lista | Where-Object { $_ } | Select-Object -First 3)) { $k = Cara $a 64; if ($n) { $k.Margin = "-14,0,0,0" }; [void]$p.Children.Add($k); $n++ }
   if (-not $n) {
     $h = New-Object Windows.Shapes.Polygon; $h.Points = [Windows.Media.PointCollection]::Parse("32,10 51,21 51,43 32,54 13,43 13,21"); $h.Width = 64; $h.Height = 64
@@ -380,8 +387,8 @@ function Campo($a, $acao, $dica) {
   $t.Background = [Windows.Media.Brushes]::Transparent; $t.Foreground = Pincel "#FFFFFF"; $t.FontSize = 13.5; $t.CaretBrush = Pincel "#F2B53A"; $t.BorderThickness = 0
   $t.VerticalContentAlignment = "Center"; $t.Padding = "12,0,0,1"; $t.MaxLength = $(if ($acao -eq "livre") { 1000 } else { 2000 }); $t.FocusVisualStyle = $null
   [Windows.Automation.AutomationProperties]::SetName($t, $dica)
-  $chave = "$($a.address)|$acao|$($a.pergunta.texto)"
-  $t.Tag = @{ address = $a.address; acao = $acao; nome = $a.nome; chave = $chave; fantasma = $fantasma; borda = $borda }
+  $chave = "$($a.address)|$acao|$($a.pergunta.texto)|$($a.pergunta.vez)"
+  $t.Tag = @{ address = $a.address; vez = $a.pergunta.vez; acao = $acao; nome = $a.nome; chave = $chave; fantasma = $fantasma; borda = $borda }
   $t.Add_TextChanged({ param($o, $ev) $S.rascunhos[$o.Tag.chave] = $o.Text; $o.Tag.fantasma.Visibility = $(if ($o.Text) { "Hidden" } else { "Visible" }) })
   $t.Add_PreviewMouseLeftButtonDown({ param($o, $ev) Pegar-Teclado; [void]$o.Focus() })
   $t.Add_GotKeyboardFocus({ param($o, $ev) $o.Tag.borda.BorderBrush = Pincel "#8E8E93" })
@@ -400,7 +407,7 @@ function Enviar-Texto {
   $v = $t.Text.Trim()
   if (-not $v) { Pegar-Teclado; [void]$t.Focus(); return }
   $S.chaveCampo = $t.Tag.chave
-  Pedir $t.Tag.acao $(if ($t.Tag.acao -eq "timeEnviar") { @{ time = $t.Tag.address.Substring(5); texto = $v } } else { @{ address = $t.Tag.address; texto = $v } }) "Enviado para $($t.Tag.nome)."
+  Pedir $t.Tag.acao $(if ($t.Tag.acao -eq "timeEnviar") { @{ time = $t.Tag.address.Substring(5); texto = $v } } elseif ($t.Tag.acao -eq "fluxoResponder") { @{ fluxo = $t.Tag.address.Substring(6); vez = $t.Tag.vez; acao = "mudar"; nota = $v } } else { @{ address = $t.Tag.address; texto = $v } }) "Enviado para $($t.Tag.nome)."
 }
 
 # O time: quem faz o quê, com Parar; ou a última resposta e um campo para o próximo pedido.
@@ -435,7 +442,35 @@ function Detalhe-Time($a) {
   $c
 }
 
+# O fluxo: o que chegou para você conferir, com Aprovar e o campo para pedir mudança.
+function Detalhe-Fluxo($a) {
+  $c = New-Object Windows.Controls.StackPanel; $f = $a.fluxo; $sit = $f.situacao
+  if ($sit.texto) { $tb = Texto $sit.texto "#FFFFFF" 15 "2,0,2,8"; $tb.LineHeight = 21; [void]$c.Children.Add($tb) }
+  if ($sit.estado -in "sua", "pronto" -and $f.previa) {
+    $tb = Texto (([string]$f.previa -replace '(?m)^#{1,4}\s+', '' -replace '\*\*|`', '').Trim()) $(if ($sit.texto) { "#D1D1D6" } else { "#FFFFFF" }) 13.5 "2,0,2,12"; $tb.LineHeight = 19; $tb.MaxHeight = 190; $tb.TextTrimming = "CharacterEllipsis"
+    [void]$c.Children.Add($tb)
+  }
+  if ($sit.estado -in "sua", "erro") {
+    $g = New-Object Windows.Controls.Primitives.UniformGrid; $g.Rows = 1; $i = 0
+    $ops = @(if ($sit.estado -eq "sua") { , @("Aprovar", "aprovar", "Aprovado. $($a.nome) continua.") } else { @("Tentar de novo", "denovo", "Tentando de novo."), @("Seguir sem", "seguir", "Seguindo sem essa parte.") })
+    foreach ($o in $ops) {
+      $b = Botao $o[0] $(if ($i) { $null } else { "Cheio" }) "$($o[0]): $($a.nome)" {
+        param($o, $ev)
+        if ($S.enviando -or [DateTime]::Now -lt $S.liberaEm) { return }
+        Pedir "fluxoResponder" $o.Tag.dados $o.Tag.aviso
+      } @{ aviso = $o[2]; dados = @{ fluxo = $f.id; vez = $sit.vez; acao = $o[1] } }
+      $b.Padding = "12,9"; $b.Margin = $(if ($i) { "4,0,0,4" } elseif ($ops.Count -gt 1) { "0,0,4,4" } else { "0,0,0,4" }); $b.IsEnabled = -not $S.enviando; [void]$g.Children.Add($b); $i++
+    }
+    [void]$c.Children.Add($g)
+    if ($sit.estado -eq "sua") { [void]$c.Children.Add((Campo $a "fluxoResponder" "Ou diga o que mudar")) }
+  }
+  $b = Botao "Ver no Escritório" "Liso" "Ver o fluxo $($a.nome) no Escritório" { param($o, $ev) Pedir "painel" @{ nome = "escritorio" } "Abrindo o Escritório." } $null
+  $b.HorizontalAlignment = "Left"; $b.Margin = "-6,5,0,0"; [void]$c.Children.Add($b)
+  $c
+}
+
 function Detalhe($a) {
+  if ($a.fluxo) { return Detalhe-Fluxo $a }
   if ($a.time) { return Detalhe-Time $a }
   $c = New-Object Windows.Controls.StackPanel
   $e = Estado-De $a
@@ -488,7 +523,7 @@ function Risco { $l = New-Object Windows.Controls.Border; $l.Height = 1; $l.Back
 function Selecionado {
   $um = $S.agentes | Where-Object { $_.address -eq $S.escolhido } | Select-Object -First 1
   if (-not $um) { $um = @(@(Com-Estado "pergunta") + @(Com-Estado "falhou") | Where-Object { $_ }) | Select-Object -First 1 }
-  if (-not $um) { $um = @(Com-Estado "trabalhando" | Where-Object { $_.time }) | Select-Object -First 1 }
+  if (-not $um) { $um = @(Com-Estado "trabalhando" | Where-Object { $_.time -or $_.fluxo }) | Select-Object -First 1 }
   if (-not $um -and $S.agentes.Count -eq 1) { $um = $S.agentes[0] }
   $um
 }
@@ -499,7 +534,7 @@ function Desenhar-Painel {
   $aviso = if ([DateTime]::Now -lt $S.avisoAte) { $S.aviso } else { $null }
   # Só redesenha quando algo que aparece mudou (senão o que você está digitando piscaria).
   $chave = "$($sel.address)|$($S.enviando)|$($aviso.texto)|$($Rede.ligada)|$($Rede.erro)|" +
-    (($ordem | ForEach-Object { "$($_.address),$($_.nome),$($_.cara),$($_.papel),$(Lugar $_),$(Estado-De $_),$(if ((Estado-De $_) -eq 'trabalhando') { Ha-Quanto $_ })" }) -join ";") + "|" + $(if ($sel.pergunta) { ConvertTo-Json $sel.pergunta -Compress -Depth 5 }) + $(if ($sel.time) { ConvertTo-Json @($sel.time.pedidos, $sel.time.ultima.id) -Compress -Depth 5 })
+    (($ordem | ForEach-Object { "$($_.address),$($_.nome),$($_.cara),$($_.papel),$(Lugar $_),$(Estado-De $_),$(if ((Estado-De $_) -eq 'trabalhando') { Ha-Quanto $_ })" }) -join ";") + "|" + $(if ($sel.pergunta) { ConvertTo-Json $sel.pergunta -Compress -Depth 5 }) + $(if ($sel.time) { ConvertTo-Json @($sel.time.pedidos, $sel.time.ultima.id) -Compress -Depth 5 }) + $(if ($sel.fluxo) { ConvertTo-Json @($sel.fluxo.situacao, $sel.fluxo.previa) -Compress -Depth 5 })
   if ($chave -eq $S.desenho) { return }
   $S.desenho = $chave
   $perg = "$($sel.address)|$(if ($sel.pergunta) { ConvertTo-Json $sel.pergunta -Compress -Depth 5 })"
@@ -553,9 +588,9 @@ function Desenhar-Capsula {
   $lista = @(switch ($e) { "pergunta" { $p } "falhou" { $f } "trabalhando" { $t } })
   $nome = if ($lista.Count) { [string]$lista[0].nome }
   $frase = switch ($e) {
-    "pergunta" { if ($lista.Count -gt 1) { "$($lista.Count) agentes precisam de você" } else { $q = Limpo $lista[0].pergunta.texto; if ($q) { "$nome`: $q" } else { "$nome precisa de você" } } }
+    "pergunta" { if ($lista.Count -gt 1) { "$($lista.Count) $(if (@($lista | Where-Object { $_.fluxo }).Count) { "pedidos" } else { "agentes" }) precisam de você" } else { $q = Limpo $lista[0].pergunta.texto; if ($q) { "$nome`: $q" } else { "$nome precisa de você" } } }
     "falhou" { if ($lista.Count -gt 1) { "$($lista.Count) agentes pararam com erro" } else { "$nome parou com erro" } }
-    "trabalhando" { if ($lista.Count -eq 1 -and $lista[0].time) { "$nome`: $(Fazendo $lista[0].time)" } elseif ($lista.Count -gt 1) { "$($lista.Count) agentes trabalhando" } else { "$nome trabalhando" } }
+    "trabalhando" { if ($lista.Count -eq 1 -and $lista[0].time) { "$nome`: $(Fazendo $lista[0].time)" } elseif ($lista.Count -eq 1 -and $lista[0].fluxo) { "$nome`: etapa $($lista[0].fluxo.situacao.etapa) de $($lista[0].fluxo.total)" } elseif ($lista.Count -gt 1) { "$($lista.Count) agentes trabalhando" } else { "$nome trabalhando" } }
     "ociosa" { if ($Rede.ligada) { "Ninguém precisa de você" } else { "Ligando…" } }
   }
   $alvo = if ($S.alerta) { $S.agentes | Where-Object { $_.address -eq $S.alerta.address } | Select-Object -First 1 }
@@ -574,10 +609,11 @@ function Desenhar-Capsula {
     $quem = @($sel); $sinal = Estado-De $sel; $titulo = [string]$sel.nome
     $sub = (@((Limpo $sel.papel), (Lugar $sel), $(if ($sinal -ne "trabalhando") { $ROTULO[$sinal] })) | Where-Object { $_ }) -join " · "
     if ($sel.time -and $sinal -eq "trabalhando") { $sub = Fazendo $sel.time }
+    if ($sel.fluxo -and $sinal -eq "trabalhando") { $sub = "Etapa $($sel.fluxo.situacao.etapa) de $($sel.fluxo.total)" }
     if ($sinal -eq "trabalhando") { $texto = Ha-Quanto $sel }
   } else {
     $titulo = $frase
-    if ($S.aberta) { $n = @(Com-Estado "ociosa" | Where-Object { -not $_.time }).Count; $sub = if (-not $S.agentes.Count) { "Nenhum agente aberto" } elseif ($n) { if ($n -eq 1) { "1 livre" } else { "$n livres" } } else { "" } }
+    if ($S.aberta) { $n = @(Com-Estado "ociosa" | Where-Object { -not $_.time -and -not $_.fluxo }).Count; $sub = if (-not $S.agentes.Count) { "Nenhum agente aberto" } elseif ($n) { if ($n -eq 1) { "1 livre" } else { "$n livres" } } else { "" } }
     if ($e -eq "trabalhando") { $texto = Ha-Quanto $lista[0] } elseif ($lista.Count -gt 1) { $texto = "$($lista.Count)" }
   }
   if ($texto -eq "agora") { $texto = "" }
