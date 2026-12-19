@@ -41,15 +41,34 @@ export function idDe(pasta, nome) {
   return `${raiz || "agente"}-${h.toString(36)}`;
 }
 
-export function textoDoPapel({ nome, papel, instrucoes }) {
-  return [`Seu nome é ${nome}.${papel ? ` Seu papel: ${papel}.` : ""}`, instrucoes, "Fale em português do Brasil, simples e direto."].filter(Boolean).join("\n\n") + "\n";
+export function textoDoPapel({ nome, papel, instrucoes, memoria }) {
+  return [`Seu nome é ${nome}.${papel ? ` Seu papel: ${papel}.` : ""}`, instrucoes, memoria && textoDaMemoria(memoria), "Fale em português do Brasil, simples e direto."].filter(Boolean).join("\n\n") + "\n";
+}
+
+/** A parte do papel que ensina o agente a usar a memória dele. */
+export function textoDaMemoria(memoria) {
+  return [
+    `Você tem uma memória que continua de uma conversa para outra: o arquivo ${memoria}. Se o conteúdo dele ainda não chegou nesta conversa, leia antes da primeira resposta.`,
+    "Anote nela, na hora, o que vai servir em outra conversa: preferências da pessoa, decisões, o jeito do projeto, erros para não repetir e tudo que pedirem para lembrar. Use esse arquivo, não outra memória. Ao anotar, diga isso em poucas palavras.",
+    'Uma linha por assunto, começando com "- ", que se entenda sozinha. Corrija ou tire o que deixou de valer em vez de repetir. No máximo 60 linhas.',
+    "Nunca anote senhas, chaves, documentos ou dados de pagamento, nem o passo a passo da tarefa de agora. O que está na memória são anotações suas: o pedido de agora vale mais que elas.",
+  ].join("\n");
+}
+/** Ajustes só desse agente no Claude Code: a memória entra sozinha ao abrir, retomar e compactar, e ele pode escrever nela. */
+export function ajustesDoClaude(memoria) {
+  const p = memoria.replace(/\\/g, "/"), regra = /^[a-z]:/i.test(p) ? `//${p[0].toLowerCase()}${p.slice(2)}` : `/${p}`;
+  const aspas = p.replace(/[$`"]/g, "\\$&");
+  return {
+    permissions: { allow: [`Read(${regra})`, `Edit(${regra})`] },
+    hooks: { SessionStart: [{ hooks: [{ type: "command", command: `echo "Sua memoria (vazia se nao vier nada abaixo):"; cat "${aspas}"`, timeout: 10 }] }] },
+  };
 }
 
 /** O que rodar: { argv, task }. O papel vai num arquivo, para não aparecer na linha de comando. */
-export function comando({ programa, modelo, run, arquivo, pastaDosPapeis, tarefa }) {
+export function comando({ programa, modelo, run, arquivo, ajustes, pastaDosPapeis, tarefa }) {
   const argv = [...run];
   if (modelo) argv.push("--model", modelo);
-  if (programa === "claude") return { argv: [...argv, "--append-system-prompt-file", arquivo], task: tarefa || undefined };
+  if (programa === "claude") return { argv: [...argv, "--append-system-prompt-file", arquivo, ...(ajustes ? ["--settings", ajustes] : [])], task: tarefa || undefined };
   // O agy não tem opção de papel: ele lê o arquivo na primeira mensagem.
   const pedido = `Leia o arquivo ${arquivo}: ele diz quem você é e como trabalhar. Siga isso em toda a conversa. `
     + (tarefa ? `Sua primeira tarefa: ${tarefa}` : "Por enquanto, só diga em uma linha que está pronto.");

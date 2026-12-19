@@ -71,8 +71,9 @@ async function ficha(cwd, onde) {
   const f = Array.isArray(lista) ? lista.find((x) => x?.programa === "claude" && x.nome === aba && barras(x.pasta) === barras(cwd)) : null;
   if (!f || !/^[\w-]+$/.test(String(f.id))) return null;
   const papel = [appHome(), "agentes", `${f.id}.md`].join(sep());
-  const temPapel = (await readTextFile(papel).catch(() => null)) !== null;
-  return { modelo: /^[\w.-]+$/.test(String(f.modelo)) ? f.modelo : "", papel: temPapel ? papel : "" };
+  const ajustes = [appHome(), "agentes", `${f.id}.json`].join(sep());
+  const existe = async (p) => (await readTextFile(p).catch(() => null)) !== null ? p : "";
+  return { modelo: /^[\w.-]+$/.test(String(f.modelo)) ? f.modelo : "", papel: await existe(papel), ajustes: await existe(ajustes) };
 }
 
 // O que digitar no shell para voltar à pasta e retomar a conversa.
@@ -80,7 +81,7 @@ function comando(shell, cwd, sessionId, agente) {
   if (!/^[0-9a-f-]{8,64}$/i.test(sessionId)) return null;
   const nome = base(shell).toLowerCase();
   const aspas = (p) => /^(powershell|pwsh)/.test(nome) ? `'${p.replace(/'/g, "''")}'` : /^cmd/.test(nome) ? `"${p}"` : `'${p.replace(/'/g, "'\\''")}'`;
-  const resume = `claude --resume ${sessionId}` + (agente?.modelo ? ` --model ${agente.modelo}` : "") + (agente?.papel ? ` --append-system-prompt-file ${aspas(agente.papel)}` : "");
+  const resume = `claude --resume ${sessionId}` + (agente?.modelo ? ` --model ${agente.modelo}` : "") + (agente?.papel ? ` --append-system-prompt-file ${aspas(agente.papel)}` : "") + (agente?.ajustes ? ` --settings ${aspas(agente.ajustes)}` : "");
   if (!cwd) return resume;
   if (/^(powershell|pwsh)/.test(nome)) return `Set-Location -LiteralPath '${cwd.replace(/'/g, "''")}'; ${resume}`;
   if (/^cmd/.test(nome)) return cwd.includes('"') ? resume : `cd /d "${cwd}" && ${resume}`;

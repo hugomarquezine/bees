@@ -14,7 +14,7 @@ import * as fs from "fs/promises";
 import os from "os";
 import {
   CORES, FORMAS, MODELOS, MODELOS_CLAUDE, NIVEL, NOMES, OLHOS,
-  barras, chave, comando, idDe, lerModelosAgy, nomeLimpo, textoDoPapel,
+  ajustesDoClaude, barras, chave, comando, idDe, lerModelosAgy, nomeLimpo, textoDoPapel,
 } from "./modelos.js";
 
 const json = (s) => { try { return JSON.parse(s); } catch { return null; } };
@@ -189,14 +189,17 @@ export default class NovoAgente extends View {
     const id = idDe(pasta, nome);
     const pastaDosPapeis = caminho("agentes");
     const arquivo = caminho("agentes", `${id}.md`);
-    await fs.mkdir(pastaDosPapeis, { recursive: true });
-    await fs.writeFile(arquivo, textoDoPapel({ nome, papel, instrucoes }));
+    const memoria = caminho("agentes", "memoria", `${id}.md`), ajustes = caminho("agentes", `${id}.json`);
+    await fs.mkdir(caminho("agentes", "memoria"), { recursive: true });
+    if (!(await fs.exists(memoria))) await fs.writeFile(memoria, "");  // quem volta com o mesmo nome e pasta continua com a memória
+    await fs.writeFile(arquivo, textoDoPapel({ nome, papel, instrucoes, memoria }));
+    await fs.writeFile(ajustes, JSON.stringify(ajustesDoClaude(memoria), null, 2) + "\n");
     const ficha = { id, nome, papel, instrucoes, ...this.rosto, programa: this.programa, modelo: this.modelo, pasta, em: Date.now() };
     const k = chave(pasta, nome);
     const lista = (await this.lerFichas()).filter((f) => chave(f.pasta, f.nome) !== k);
     await fs.writeFile(caminho("agentes.json"), JSON.stringify({ agentes: [ficha, ...lista] }, null, 2) + "\n");
 
-    const { argv, task } = comando({ programa: this.programa, modelo: this.modelo, run: prog.run, arquivo, pastaDosPapeis, tarefa: await paraOShell(tarefa) });
+    const { argv, task } = comando({ programa: this.programa, modelo: this.modelo, run: prog.run, arquivo, ajustes, pastaDosPapeis, tarefa: await paraOShell(tarefa) });
     const space = spaces().find((s) => s.machine === null && s.folder && barras(s.folder) === barras(pasta));
     const args = { folder: pasta, argv, ...(task ? { task } : {}) };
     if (space) run("tab.new", { ...args, space: space.id, name: nome });

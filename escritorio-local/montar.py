@@ -113,7 +113,7 @@ CSS = """
   .nova .lab-note { flex: 1; min-width: 160px; }
 """
 ler = lambda nome: open(os.path.join(AQUI, nome), encoding="utf-8").read()
-rep("</style>", CSS + ler("times-tela.css") + "</style>")
+rep("</style>", CSS + ler("times-tela.css") + ler("memoria-tela.css") + "</style>")
 
 # ---------- "?" em vez de "!" e etiqueta compacta ----------
 rep('`<span class="bang${solid ? " solid" : ""}">!</span>`', '`<span class="bang${solid ? " solid" : ""}">?</span>`')
@@ -180,7 +180,7 @@ function fromLive(x, i) {
   return { id: i, address: x.address, live: true, recepcao: !!x.recepcao, sala: x.recepcao ? RECEPCAO : limpo(x.sala) || "Escritório", app: x.app,
     name: x.recepcao ? RECEPCAO : limpo(x.nome) || (nome ? (nome.length > 24 ? nome.slice(0, 23) + "…" : nome) : `${limpo(x.app)} ${x.address}`),
     status: ST[x.estado] || "idle", done: x.estado === "done",
-    cara: /^[a-z]+-[a-z]+-[a-z]+$/.test(String(x.cara)) ? x.cara : "", papel: limpo(x.papel),
+    cara: /^[a-z]+-[a-z]+-[a-z]+$/.test(String(x.cara)) ? x.cara : "", papel: limpo(x.papel), memoria: !!x.memoria,
     task: nome || limpo(x.espaco) || "Trabalhando", ask: [limpo(x.pergunta?.texto) || "Está esperando você no terminal", null],
     opcoes: (x.pergunta?.opcoes || []).map(o => ({ n: String(o.n).replace(/\D/g, "").slice(0, 1), texto: limpo(o.texto), desc: limpo(o.desc) }))
       .filter(o => o.n && !/^(type something|chat about this)\.?$/i.test(o.texto)),
@@ -574,7 +574,7 @@ function equipeHTML(a) {
   if (a.recepcao) return "";
   const opts = ["Escritório", ...setores].map(s => `<option${s === a.sala ? " selected" : ""}>${esc(s)}</option>`).join("");
   return `<div class="equipe" id="equipeB"><span class="tsk" title="${esc(a.task)}">${a.papel ? `${esc(a.papel)} · ` : ""}${esc(a.task)}</span>
-    <button class="link" id="renA">Renomear</button>
+    ${a.memoria ? '<button class="link" id="memA">Memória</button>' : ""}<button class="link" id="renA">Renomear</button>
     <label class="sr-only" for="setorS">Setor de ${esc(a.name)}</label><select id="setorS">${opts}<option value="+novo">+ Novo setor…</option></select></div>`;
 }
 function editarEquipe(a, rotulo, valor, acao, chave) {
@@ -594,6 +594,7 @@ function editarEquipe(a, rotulo, valor, acao, chave) {
 }
 function ligarEquipe(a) {
   if (a.recepcao) return;
+  if (a.memoria) memA.onclick = () => showMemoria(a);
   renA.onclick = () => editarEquipe(a, "Nome", a.name, "renomear", "nome");
   setorS.onchange = () => {
     if (setorS.value === "+novo") return editarEquipe(a, "Nome do setor (ex.: Segurança)", "", "mudarSetor", "setor");
@@ -616,7 +617,7 @@ function contarPlantao(lista) {
 }
 if (LIVE) { const olhar = () => api("plantao", {}).then(({ dados }) => contarPlantao(dados.rotinas)).catch(() => {}); olhar(); setInterval(olhar, 10000); }
 """
-rep("// ================= vida =================", LIVEJS.replace("// ---- Equipe: nome e setor", ler("times-tela.js") + "// ---- Equipe: nome e setor", 1) + "\n// ================= vida =================")
+rep("// ================= vida =================", LIVEJS.replace("// ---- Equipe: nome e setor", ler("times-tela.js") + ler("memoria-tela.js") + "// ---- Equipe: nome e setor", 1) + "\n// ================= vida =================")
 
 rep("""makeAgents(14);
 setHeaderLogo();
@@ -693,6 +694,6 @@ import shutil
 MOD = os.path.join(AQUI, "..", "defaults", "mods", "escritorio")
 if os.path.isdir(MOD):
     open(os.path.join(MOD, "index.html"), "w", encoding="utf-8").write(h)
-    for f in ("ponte.mjs", "times.mjs", "icone.png", "icone-512.png"):
+    for f in ("ponte.mjs", "times.mjs", "memoria.mjs", "icone.png", "icone-512.png"):
         shutil.copyfile(os.path.join(AQUI, f), os.path.join(MOD, f))
     print("ok: copiado para defaults/mods/escritorio")

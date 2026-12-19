@@ -18,13 +18,14 @@ import { homedir, cpus, totalmem, freemem, hostname } from "node:os";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
+import { esquecer, itens, lembrar } from "./memoria.mjs";
 import { criarTimes, marca, recadoCurto } from "./times.mjs";
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const PORTA = Number((process.argv.find(a => a.startsWith("--porta=")) || "--porta=47900").split("=")[1]);
 const TOKEN = randomBytes(24).toString("hex");
 // Versão = impressão do próprio arquivo: quando o Bees atualiza, a ponte nova troca a velha.
-const VERSAO = createHash("sha256").update(readFileSync(fileURLToPath(import.meta.url))).update(readFileSync(join(DIR, "times.mjs"))).digest("hex").slice(0, 12);
+const VERSAO = createHash("sha256").update(readFileSync(fileURLToPath(import.meta.url))).update(readFileSync(join(DIR, "times.mjs"))).update(readFileSync(join(DIR, "memoria.mjs"))).digest("hex").slice(0, 12);
 const HC = process.env.HC_BIN || "hc";
 const arg = (nome) => { const a = process.argv.find(x => x.startsWith(`--${nome}=`)); return a ? a.slice(nome.length + 3) : null; };
 const CASA = arg("casa") || join(homedir(), ".config", "bees");
@@ -159,6 +160,7 @@ function resumo() {
       titulo: t.title || "",
       nome: nomeDe(t),
       papel: nomeLimpo(fichaDe(t)?.papel, 40),
+      memoria: !!arqMemoria(fichaDe(t)),
       cara: caraDe(t),
       recado: recados.has(t.address) && Date.now() - recados.get(t.address).em < 30000 ? recados.get(t.address) : null,
       espaco: espaco || "",
@@ -608,6 +610,13 @@ const ARQ_FICHAS = join(CASA, "agentes.json");
 let fichas = new Map(), fichasEm = -1;
 const fichaDe = (t) => fichaDaChave(chaveDe(t));
 const fichaDaChave = (chave) => { lerFichas(); return fichas.get(chave); };
+/** O arquivo da memória dele. Só quem foi criado no "Novo agente" tem. */
+const arqMemoria = (f) => /^[\w-]+$/.test(String(f?.id)) ? join(CASA, "agentes", "memoria", `${f.id}.md`) : null;
+function memoriaDe(address) {
+  const t = agenteVivo(address); if (!t) throw new Error("Esse agente não está mais aberto.");
+  const arq = arqMemoria(fichaDe(t)); if (!arq) throw new Error("Só quem foi criado em Novo agente tem memória.");
+  return arq;
+}
 function lerFichas() {
   let em = 0; try { em = statSync(ARQ_FICHAS).mtimeMs; } catch {}
   if (em !== fichasEm) {
@@ -655,6 +664,9 @@ setInterval(async () => {
   try { await acoes.texto({ address: rec.address, texto }); setTimeout(tirarFoto, 400); } catch {}
 }, 3000);  // arquivo da conversa -> mensagens (só relê quando muda)
 Object.assign(acoes, {
+  async memoria({ address }) { return { itens: itens(memoriaDe(address)) }; },
+  async memoriaLembrar({ address, texto, linha }) { lembrar(memoriaDe(address), { texto, linha }); return { itens: itens(memoriaDe(address)) }; },
+  async memoriaEsquecer({ address, linha }) { esquecer(memoriaDe(address), linha); return { itens: itens(memoriaDe(address)) }; },
   async renomear({ address, nome }) {
     const t = agenteVivo(address); if (!t) throw new Error("Esse agente não está mais aberto.");
     if (ehRecepcao(t)) throw new Error("A Recepção fica com esse nome.");
@@ -780,7 +792,8 @@ const times = criarTimes({ casa: CASA, mundo: {
     }
     const { comando } = await import(pathToFileURL(join(CASA, "mods", "novo-agente", "modelos.js")).href);
     const pastaDosPapeis = join(CASA, "agentes");
-    const { argv } = comando({ programa: f.programa, modelo: f.modelo, run: [f.programa === "agy" ? "agy" : "claude"], arquivo: join(pastaDosPapeis, `${f.id}.md`), pastaDosPapeis });
+    const ajustes = join(pastaDosPapeis, `${f.id}.json`);
+    const { argv } = comando({ ajustes: existsSync(ajustes) ? ajustes : "", programa: f.programa, modelo: f.modelo, run: [f.programa === "agy" ? "agy" : "claude"], arquivo: join(pastaDosPapeis, `${f.id}.md`), pastaDosPapeis });
     const espaco = (JSON.parse(await rodarApp(["ls"])).spaces || []).find(s => s.machine === null && s.folder && barras(s.folder) === barras(f.pasta));
     const pedido = { folder: f.pasta, argv, focus: false };
     const r = JSON.parse(await rodarApp(["do", ...(espaco ? ["tab.new", JSON.stringify({ ...pedido, space: espaco.id, name: f.nome })] : ["space.new", JSON.stringify({ ...pedido, machine: "", tab: f.nome })])]));
@@ -836,7 +849,7 @@ const DO_TIME = ["time", "timeCriar", "timeMudar", "timeEnviar", "timeParar", "t
 
 const PAINEIS = new Set(["recepcao", "plantao", "maquinas", "escritorio", "ilha", "novo-agente"]);
 const SEM_AGENTE = new Set(["painel", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar", ...DO_TIME]);  // ações que não falam com um agente
-const DEVOLVEM = new Set(["conversa", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar", ...DO_TIME]);   // ações que devolvem dados
+const DEVOLVEM = new Set(["conversa", "memoria", "memoriaLembrar", "memoriaEsquecer", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar", ...DO_TIME]);   // ações que devolvem dados
 
 // As regras do Plantão (hora, aprovação) são as mesmas do Bees: lê o arquivo dele, sem copiar.
 let regrasCache = null;

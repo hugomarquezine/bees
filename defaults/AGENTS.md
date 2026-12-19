@@ -1533,6 +1533,9 @@ in a tab with the agent's name; an open space for that folder is reused.
 - `agentes.json`: `{ "agentes": [{ id, nome, papel, cara, programa, modelo, pasta }] }`;
   `cara` is `<shape>-<color>-<eyes>`. `agentes/<id>.md` is its role, given to the
   program when it opens. The first task is not saved.
+- `agentes/memoria/<id>.md` is its memory, written by that agent: one "- " line per
+  subject, at most 60, no secrets. An agent edits only its own. `agentes/<id>.json`
+  holds its Claude Code settings (the hook that shows it the memory).
 - The Escritório and the Ilha find an agent's card by folder + tab name, so
   renaming the tab drops its character and role there. Agents without a card get a
   fixed character.
