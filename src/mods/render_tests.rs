@@ -235,6 +235,8 @@ fn module(values: BTreeMap<String, Value>, calls: Rc<RefCell<Calls>>) -> HostMod
             let first = a.get(0).map(from_host).unwrap_or(Value::Null);
             let reply = match name {
                 "readTextFile" if first == "/fixture/app/settings.json" || first == "/fixture/.ssh/config" => Some(Value::Null),
+                // Bees fork: Ilha and Novo agente read these on open; a new install has none of them.
+                "readTextFile" if ["/fixture/app/ilha.json", "/fixture/app/agentes.json", "/fixture/app/escritorio-equipe.json"].iter().any(|p| first == *p) => Some(Value::Null),
                 "writeTextFile" if first == "/fixture/app/settings.json" => Some(Value::Null),
                 "readTextFile" => first
                     .as_str()
