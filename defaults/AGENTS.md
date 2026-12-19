@@ -1539,6 +1539,9 @@ in a tab with the agent's name; an open space for that folder is reused.
 - `agentes/rotinas/<id>/propostas/<name>.json`: a routine that agent proposes for
   itself; Bees moves it to `plantao.json` (`dono`: its id) as a proposal. Reports
   stay in `agentes/rotinas/<id>/<routine>/`. Never write `aprovacao`.
+- `agentes/biblioteca/<id>/`: files that agent made for the person to keep;
+  `agentes/biblioteca/pessoa/`: the person's own. Everyone reads all of it, and
+  an agent writes only in its folder. `.lixeira/` holds what was deleted.
 - The Escritório and the Ilha find an agent's card by folder + tab name, so
   renaming the tab drops its character and role there. Agents without a card get a
   fixed character.

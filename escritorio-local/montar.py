@@ -113,7 +113,7 @@ CSS = """
   .nova .lab-note { flex: 1; min-width: 160px; }
 """
 ler = lambda nome: open(os.path.join(AQUI, nome), encoding="utf-8").read()
-rep("</style>", CSS + ler("times-tela.css") + ler("memoria-tela.css") + ler("rotinas-tela.css") + "</style>")
+rep("</style>", CSS + ler("times-tela.css") + ler("memoria-tela.css") + ler("rotinas-tela.css") + ler("biblioteca-tela.css") + "</style>")
 
 # ---------- "?" em vez de "!" e etiqueta compacta ----------
 rep('`<span class="bang${solid ? " solid" : ""}">!</span>`', '`<span class="bang${solid ? " solid" : ""}">?</span>`')
@@ -148,9 +148,11 @@ rep('  <span class="spacer"></span>\n  <button class="ghost" id="listBtn"',
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 11.5a5 5 0 0 1 10 0M2 11.5h12M8 6.5v-1.5M6.8 5h2.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="lbt">Recepção</span></button>
   <button class="ghost" data-painel="plantao" aria-pressed="false" aria-controls="panel" aria-label="Plantão: rotinas" title="Plantão" hidden>
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.8V8l2.2 1.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbt">Plantão</span><span class="cnt" id="plCnt" hidden></span></button>
+  <button class="ghost" data-painel="biblioteca" aria-pressed="false" aria-controls="panel" aria-label="Biblioteca: arquivos dos agentes" title="Biblioteca" hidden>
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 4.3c0-.8.6-1.4 1.4-1.4h2.7l1.5 1.7h4.6c.8 0 1.4.6 1.4 1.4v5.7c0 .8-.6 1.4-1.4 1.4H3.6c-.8 0-1.4-.6-1.4-1.4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="lbt">Biblioteca</span><span class="cnt" id="bbCnt" hidden></span></button>
   <button class="ghost" data-painel="maquinas" aria-pressed="false" aria-controls="panel" aria-label="Máquinas: CPU, memória, disco e uso" title="Máquinas" hidden>
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 13.5h4M8 11v2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="lbt">Máquinas</span></button>
-  <button class="ghost" id="listBtn"''')
+  <button class="ghost" id="listBtn" title="Todos os agentes"''')
 rep("function renderDetail(a, live) {","function renderDetail(a, live) {\n  if (a.live) return renderDetailLive(a, live);")
 rep("if (!agents.length || Date.now() - born < 14000) return;", "if (LIVE || !agents.length || Date.now() - born < 14000) return;")
 
@@ -279,7 +281,7 @@ function renderDetailLive(a, live) {
 // ---- chat: a conversa do agente, lida do histórico do Claude Code pela ponte ----
 const conversas = new Map();  // address -> { suportado, mensagens }
 let chatAddr = null, chatGen = 0;
-const leve = s => esc(s).replace(/`([^`\n]{1,200})`/g, "<code>$1</code>").replace(/\*\*([^*\n]{1,200})\*\*/g, "<b>$1</b>");
+const leve = s => comArquivos(esc(s)).replace(/`([^`\n]{1,200})`/g, "<code>$1</code>").replace(/\*\*([^*\n]{1,200})\*\*/g, "<b>$1</b>");
 function chatHTML(d) {
   if (!d) return `<div class="chat-vazio">Carregando a conversa…</div>`;
   if (!d.suportado) return `<div class="chat-vazio">Por enquanto a conversa aparece só para o Claude Code. Este agente você acompanha no app.</div>`;
@@ -607,7 +609,7 @@ function ligarEquipe(a) {
     api("mudarSetor", { address: a.address, setor: setorS.value }).then(() => toast(`${a.name} foi para ${setorS.value}.`)).catch(e => toast(e.message));
   };
 }
-const PAINEIS = { times: showTimes, recepcao: showRecepcao, plantao: showPlantao, maquinas: showMaquinas };
+const PAINEIS = { biblioteca: showBiblioteca, times: showTimes, recepcao: showRecepcao, plantao: showPlantao, maquinas: showMaquinas };
 document.querySelectorAll("[data-painel]").forEach(b => {
   b.hidden = !LIVE;
   b.onclick = () => (b.getAttribute("aria-pressed") === "true") ? closePanel() : PAINEIS[b.dataset.painel](b);
@@ -621,9 +623,10 @@ function contarPlantao(lista) {
   document.querySelector('[data-painel=plantao]').setAttribute("aria-label", `Plantão: rotinas${n ? `, ${n} para aprovar` : ""}`);
   if (mudou && panelMode === "detail" && selected?.room === "Plantão") select(selected);
 }
-if (LIVE) { const olhar = () => api("plantao", {}).then(({ dados }) => { pl.rotinas = dados.rotinas; contarPlantao(dados.rotinas); }).catch(() => {}); olhar(); setInterval(olhar, 10000); }
+if (LIVE) { const olhar = () => api("plantao", {}).then(({ dados }) => { pl.rotinas = dados.rotinas; contarPlantao(dados.rotinas); }).catch(() => {}); olhar(); setInterval(olhar, 10000);
+  const bibOlhar = () => { if (!["biblioteca", "arquivos"].includes(panelMode)) carregarBiblioteca().catch(() => {}); }; bibOlhar(); setInterval(bibOlhar, 10000); }
 """
-rep("// ================= vida =================", LIVEJS.replace("// ---- Equipe: nome e setor", ler("times-tela.js") + ler("memoria-tela.js") + ler("rotinas-tela.js") + "// ---- Equipe: nome e setor", 1) + "\n// ================= vida =================")
+rep("// ================= vida =================", LIVEJS.replace("// ---- Equipe: nome e setor", ler("times-tela.js") + ler("memoria-tela.js") + ler("rotinas-tela.js") + ler("biblioteca-tela.js") + "// ---- Equipe: nome e setor", 1) + "\n// ================= vida =================")
 
 rep("""makeAgents(14);
 setHeaderLogo();
@@ -700,6 +703,6 @@ import shutil
 MOD = os.path.join(AQUI, "..", "defaults", "mods", "escritorio")
 if os.path.isdir(MOD):
     open(os.path.join(MOD, "index.html"), "w", encoding="utf-8").write(h)
-    for f in ("ponte.mjs", "times.mjs", "memoria.mjs", "icone.png", "icone-512.png"):
+    for f in ("ponte.mjs", "times.mjs", "memoria.mjs", "biblioteca.mjs", "icone.png", "icone-512.png"):
         shutil.copyfile(os.path.join(AQUI, f), os.path.join(MOD, f))
     print("ok: copiado para defaults/mods/escritorio")

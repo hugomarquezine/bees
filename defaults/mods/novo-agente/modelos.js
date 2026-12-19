@@ -41,8 +41,8 @@ export function idDe(pasta, nome) {
   return `${raiz || "agente"}-${h.toString(36)}`;
 }
 
-export function textoDoPapel({ nome, papel, instrucoes, memoria, rotinas }) {
-  return [`Seu nome é ${nome}.${papel ? ` Seu papel: ${papel}.` : ""}`, instrucoes, memoria && textoDaMemoria(memoria), rotinas && textoDasRotinas(rotinas), "Fale em português do Brasil, simples e direto."].filter(Boolean).join("\n\n") + "\n";
+export function textoDoPapel({ nome, papel, instrucoes, memoria, rotinas, biblioteca }) {
+  return [`Seu nome é ${nome}.${papel ? ` Seu papel: ${papel}.` : ""}`, instrucoes, memoria && textoDaMemoria(memoria), rotinas && textoDasRotinas(rotinas), biblioteca && textoDaBiblioteca(biblioteca), "Fale em português do Brasil, simples e direto."].filter(Boolean).join("\n\n") + "\n";
 }
 
 /** A parte do papel que ensina o agente a usar a memória dele. */
@@ -69,14 +69,23 @@ export function textoDasRotinas({ id, rotinas, lista }) {
     `Suas rotinas são as que têm "dono": "${id}" em ${lista} (só leia). Os relatórios delas ficam em ${rotinas}.`,
   ].join("\n");
 }
+/** A parte do papel que ensina a usar a biblioteca de arquivos. `minha` é a pasta dele dentro de `todas`. */
+export function textoDaBiblioteca({ minha, todas }) {
+  const s = todas.includes("\\") ? "\\" : "/";
+  return [
+    `O Bees tem uma biblioteca de arquivos: ${todas}. Quando o resultado for um arquivo para a pessoa guardar ou reler (relatório, texto, planilha, imagem, apresentação), ou quando ela pedir para guardar, salve em ${minha}, que é a sua pasta. O que faz parte do projeto, como código, continua no projeto.`,
+    "Use um nome claro, em minúsculas, sem espaços e com a extensão certa, como resumo-de-vendas.md. Para mudar um arquivo seu, regrave o mesmo em vez de criar versões. Depois de salvar, diga o caminho completo: no Escritório ele vira um botão.",
+    `Você pode ler tudo na biblioteca: cada agente tem a pasta dele, e ${todas}${s}pessoa tem o que a pessoa pôs. Procure lá quando falarem de um arquivo que não está no projeto. Para passar um arquivo a outro agente, salve na sua pasta e diga o caminho. Não mude nem apague o que é dos outros, e nunca guarde senhas ou chaves.`,
+  ].join("\n");
+}
 /** O caminho como uma regra de permissão do Claude Code: absoluto, com barras normais. */
 const regraDe = (caminho) => { const p = caminho.replace(/\\/g, "/"); return /^[a-z]:/i.test(p) ? `//${p[0].toLowerCase()}${p.slice(2)}` : `/${p}`; };
-/** Ajustes só desse agente no Claude Code: a memória entra sozinha ao abrir, retomar e compactar, e ele pode escrever nela e na pasta das rotinas dele. */
-export function ajustesDoClaude(memoria, { rotinas, lista } = {}) {
+/** Ajustes só desse agente no Claude Code: a memória entra sozinha ao abrir, retomar e compactar, e ele pode escrever nela, na pasta das rotinas e na pasta dele da biblioteca. */
+export function ajustesDoClaude(memoria, { rotinas, lista, biblioteca } = {}) {
   const p = memoria.replace(/\\/g, "/"), regra = regraDe(memoria);
   const aspas = p.replace(/[$`"]/g, "\\$&");
   return {
-    permissions: { allow: [`Read(${regra})`, `Edit(${regra})`, ...(rotinas ? [`Read(${regraDe(rotinas)}/**)`, `Edit(${regraDe(rotinas)}/**)`, `Read(${regraDe(lista)})`] : [])] },
+    permissions: { allow: [`Read(${regra})`, `Edit(${regra})`, ...(rotinas ? [`Read(${regraDe(rotinas)}/**)`, `Edit(${regraDe(rotinas)}/**)`, `Read(${regraDe(lista)})`] : []), ...(biblioteca ? [`Read(${regraDe(biblioteca.todas)}/**)`, `Edit(${regraDe(biblioteca.minha)}/**)`] : [])] },
     hooks: { SessionStart: [{ hooks: [{ type: "command", command: `echo "Sua memoria (vazia se nao vier nada abaixo):"; cat "${aspas}"`, timeout: 10 }] }] },
   };
 }

@@ -20,6 +20,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { esquecer, itens, lembrar } from "./memoria.mjs";
 import { criarTimes, marca, recadoCurto } from "./times.mjs";
+import * as biblioteca from "./biblioteca.mjs";
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const PORTA = Number((process.argv.find(a => a.startsWith("--porta=")) || "--porta=47900").split("=")[1]);
@@ -588,6 +589,32 @@ acoes.rotinaSalvar = async ({ address, id, nome, quando, tarefa, avisar }) => {
   writeFileSync(arq, JSON.stringify(dados, null, 2) + "\n");
   return { msg: id ? `"${nome}" salva.` : `"${nome}" criada. Já está valendo.` };
 };
+// ---------------- biblioteca de arquivos ----------------
+// Fica dentro de "agentes", que o agy já recebe ao abrir.
+const BIBLIOTECA = join(CASA, "agentes", "biblioteca");
+acoes.biblioteca = async () => {
+  lerFichas();
+  const arquivos = biblioteca.listar(BIBLIOTECA), donos = new Set(arquivos.map(f => f.dono)), gente = {};
+  for (const [chave, f] of fichas) if (donos.has(f.id)) gente[f.id] = { nome: nomeLimpo(equipe.nomes[chave] || f.nome), cara: caraDaChave(chave, f) };
+  return { arquivos, gente, pasta: BIBLIOTECA };
+};
+acoes.bibliotecaVer = async ({ id }) => biblioteca.lerTexto(BIBLIOTECA, id);
+acoes.bibliotecaApagar = async ({ id }) => ({ volta: biblioteca.apagar(BIBLIOTECA, id) });
+acoes.bibliotecaDesfazer = async ({ id, volta }) => biblioteca.desfazer(BIBLIOTECA, id, volta);
+acoes.bibliotecaPasta = async () => { mkdirSync(BIBLIOTECA, { recursive: true }); abrirNoSistema(BIBLIOTECA); };
+acoes.bibliotecaAbrir = async ({ id }) => {
+  const p = biblioteca.achar(BIBLIOTECA, id);
+  if (!biblioteca.abreDireto(p)) throw new Error("Esse tipo de arquivo só abre pela pasta.");
+  abrirNoSistema(p);
+};
+acoes.bibliotecaMostrar = async ({ id }) => abrirNoSistema(biblioteca.achar(BIBLIOTECA, id), true);
+/** Abre com o programa padrão, ou mostra na pasta. Sem passar pelo cmd: o nome do arquivo nunca vira comando. */
+function abrirNoSistema(p, mostrar) {
+  if (process.env.BEES_SEM_ABRIR) return;  // testes
+  const [prog, args] = process.platform === "win32" ? ["explorer.exe", [mostrar ? `/select,"${p}"` : `"${p}"`]]
+    : process.platform === "darwin" ? ["open", mostrar ? ["-R", p] : [p]] : ["xdg-open", [mostrar ? dirname(p) : p]];
+  spawn(prog, args, { detached: true, stdio: "ignore", windowsVerbatimArguments: true }).on("error", () => {}).unref();
+}
 acoes.plantaoRelatorio = async ({ id }) => {
   const arq = JSON.parse(readFileSync(join(CASA, "plantao-estado.json"), "utf8")).rotinas?.[id]?.resultado?.relatorio;
   if (!arq || !/\d{4}-\d{2}-\d{2}-\d{4}\.md$/.test(arq) || !barras(resolve(arq)).startsWith(barras(resolve(CASA)) + "/")) throw new Error("Não achei o relatório.");
@@ -898,8 +925,9 @@ Object.assign(acoes, {
 const DO_TIME = ["time", "timeCriar", "timeMudar", "timeEnviar", "timeParar", "timeLimpar", "timeApagar", "timeGente"];
 
 const PAINEIS = new Set(["recepcao", "plantao", "maquinas", "escritorio", "ilha", "novo-agente"]);
-const SEM_AGENTE = new Set(["rotinaQuando", "plantaoRelatorio", "painel", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar", ...DO_TIME]);  // ações que não falam com um agente
-const DEVOLVEM = new Set(["rotinaQuando", "rotinaSalvar", "plantaoRelatorio", "conversa", "memoria", "memoriaLembrar", "memoriaEsquecer", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar", ...DO_TIME]);   // ações que devolvem dados
+const DA_BIBLIOTECA = ["biblioteca", "bibliotecaVer", "bibliotecaApagar", "bibliotecaDesfazer", "bibliotecaPasta", "bibliotecaAbrir", "bibliotecaMostrar"];
+const SEM_AGENTE = new Set([...DA_BIBLIOTECA, "rotinaQuando", "plantaoRelatorio", "painel", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar", ...DO_TIME]);  // ações que não falam com um agente
+const DEVOLVEM = new Set([...DA_BIBLIOTECA, "rotinaQuando", "rotinaSalvar", "plantaoRelatorio", "conversa", "memoria", "memoriaLembrar", "memoriaEsquecer", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar", ...DO_TIME]);   // ações que devolvem dados
 
 // As regras do Plantão (hora, aprovação) são as mesmas do Bees: lê o arquivo dele, sem copiar.
 let regrasCache = null;
@@ -987,6 +1015,22 @@ const servidor = createServer(async (req, res) => {
     clientes.add(res);
     const vivo = setInterval(() => res.write(": ping\n\n"), 20000);
     req.on("close", () => { clearInterval(vivo); clientes.delete(res); });
+    return;
+  }
+  // Os bytes de um arquivo da biblioteca: GET para ver a imagem, PUT para pôr um seu. Nada vai para o log.
+  if (url.pathname === "/api/biblioteca/arquivo" && (req.method === "GET" || req.method === "PUT")) {
+    const origem = req.headers.origin;
+    if (origem && !HOSTS.has(origem.replace(/^https?:\/\//, ""))) { res.writeHead(403); return res.end(); }
+    if (!tokenOk(req.headers["x-token"])) { res.writeHead(401); return res.end(); }
+    try {
+      if (req.method === "GET") {
+        const p = biblioteca.achar(BIBLIOTECA, url.searchParams.get("id")), dados = readFileSync(p);
+        res.writeHead(200, { "Content-Type": biblioteca.mimeDe(p), "Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" });
+        return res.end(dados);
+      }
+      const id = await biblioteca.guardar(BIBLIOTECA, url.searchParams.get("nome"), req);
+      res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: true, id }));
+    } catch (e) { if (!res.headersSent && !res.destroyed) { res.writeHead(409, { "Content-Type": "application/json", Connection: "close" }); res.end(JSON.stringify({ ok: false, erro: e.message })); } }
     return;
   }
   if (req.method === "POST" && url.pathname.startsWith("/api/")) {

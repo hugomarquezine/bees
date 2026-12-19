@@ -1,0 +1,23 @@
+  /* ---- biblioteca de arquivos ---- */
+  .bbt { display: flex; gap: 8px; } .bbt .primary { flex: none; }
+  .bbt input[type=search] { flex: 1; min-width: 0; height: 40px; background: var(--bg); border: 1px solid var(--line-strong); color: var(--text); border-radius: 10px; padding: 0 12px; font: inherit; font-size: 14px; }
+  #bbP { min-height: 100%; border-radius: 12px; } #bbP.solta { outline: 2px dashed var(--accent); outline-offset: 2px; background: #f2b33a12; } #bbF[hidden] { display: none; }
+  #bbF .chipn[aria-pressed=true] { background: var(--text); color: #0b0b0d; border-color: var(--text); font-weight: 600; }
+  .arqs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; } .arq { border-bottom: 1px solid var(--line); }
+  .arqh { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 4px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; } .arqh:hover { background: var(--panel-2); }
+  .arqh .nm > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .arq.aberto .nm > span { white-space: normal; overflow-wrap: anywhere; }
+  .ext { flex: none; width: 40px; height: 34px; display: grid; place-items: center; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line-strong); font-size: 10.5px; font-weight: 700; letter-spacing: .02em; color: var(--muted); }
+  .ext.texto { color: #9ec5ff; } .ext.imagem { color: #8ee8c6; }
+  .arqd { display: flex; flex-direction: column; gap: 10px; padding: 2px 4px 14px; } .arqd .acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .arqd .acoes .sp { flex: 1 0 0; }
+  .arqd .acoes button, .arqp { height: 34px; padding: 0 11px; font-size: 12.5px; }
+  .arqp { background: var(--panel); color: var(--text); border: 1px solid var(--line-strong); border-radius: 10px; font-family: inherit; font-weight: 600; max-width: 108px; }
+  .arqimg { max-width: 100%; max-height: 320px; object-fit: contain; align-self: flex-start; border-radius: 10px; border: 1px solid var(--line); background: repeating-conic-gradient(#ffffff12 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
+  .arqtxt { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow: auto; }
+  .arqs .vaz { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 26px 24px; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+  .arqb { display: inline; padding: 1px 7px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--panel-2); color: var(--accent); font: inherit; font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; } .arqb:hover { border-color: var(--accent); }
+  /* seis painéis no topo: em janela média, os menos usados ficam só com o ícone; na pequena, todos */
+  @media (max-width: 1580px) { [data-painel=maquinas] .lbt, #customBtn .lbt, #listBtn .lbt { display: none; } }
+  @media (max-width: 1220px) { header .ghost .lbt { display: none; } header .ghost { position: relative; } header .ghost .cnt { position: absolute; top: -5px; right: -5px; margin: 0; } }
+  @media (max-width: 430px) { header .ghost { width: 40px; padding: 0; justify-content: center; } }
+  @media (max-width: 385px) { header > :first-child { display: none; } }
+  @media (max-width: 760px) { header { gap: 4px; } .arqd .acoes button, .arqp { height: 44px; } .abas button { padding: 0 10px; } }

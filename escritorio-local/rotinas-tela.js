@@ -1,5 +1,5 @@
-// ---- As abas de um agente: Conversa, Memória e Rotinas ----
-const ABAS = [["chat", "Conversa"], ["memoria", "Memória"], ["rotinas", "Rotinas"]];
+// ---- As abas de um agente: Conversa, Memória, Rotinas e Arquivos ----
+const ABAS = [["chat", "Conversa"], ["memoria", "Memória"], ["rotinas", "Rotinas"], ["arquivos", "Arquivos"]];
 const paraVer = id => pl.rotinas.filter(r => r.dono === id && (r.situacao === "proposta" || r.situacao === "aprovar")).length;
 const abasHTML = (a, ativa) => !a.memoria ? "" : `<nav class="abas" aria-label="${esc(a.name)}">${ABAS.map(([k, nome]) => {
   const n = k === "rotinas" ? paraVer(a.ficha) : 0;
@@ -8,7 +8,7 @@ const abasHTML = (a, ativa) => !a.memoria ? "" : `<nav class="abas" aria-label="
 function ligarAbas(a) {
   pBody.querySelectorAll("[data-aba]").forEach(b => b.onclick = () => {
     if (b.hasAttribute("aria-current")) return;
-    if (b.dataset.aba === "memoria") showMemoria(a); else if (b.dataset.aba === "rotinas") showRotinas(a);
+    if (b.dataset.aba === "memoria") showMemoria(a); else if (b.dataset.aba === "rotinas") showRotinas(a); else if (b.dataset.aba === "arquivos") showArquivos(a);
     else { const x = agents.find(y => y.address === a.address); x ? select(x) : showList(null); }
     pBody.querySelector('[data-aba][aria-current]')?.focus({ preventScroll: true });
   });
