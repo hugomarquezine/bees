@@ -14,8 +14,8 @@
 import { appHome, hc, home, notify, panes, readTextFile, run, setShared, spaces, writeTextFile } from "herdr";
 import * as fs from "fs/promises";
 import {
-  ARQUIVO, COMPARTILHADO, ESTADO, ESPACO, MAX_MINUTOS, MAX_RELATORIOS, PASTA,
-  carimbo, comandoDe, decidir, lerRelatorio, nomeDaAba, textoDaRodada,
+  ARQUIVO, COMPARTILHADO, ESTADO, ESPACO, MAX_MINUTOS, MAX_RELATORIOS,
+  carimbo, comandoDe, decidir, lerRelatorio, nomeDaAba, pastaDe, receberProposta, textoDaRodada,
 } from "./plantao-regras.js";
 
 const INTERVALO = 15000;
@@ -79,7 +79,64 @@ async function lerRotinas() {
 
 const ID_BOM = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 
+// O aviso fica até você clicar (12 h). Zero não serve: no Bees ele some na hora.
+const FICA = 12 * 3600000;
+
+// ---------------------------------------------------------------- rotinas dos próprios agentes
+// Um agente criado no "Novo agente" propõe uma rotina dele gravando
+// agentes/rotinas/<id dele>/propostas/<nome>.json. O vigia leva para o plantao.json,
+// sempre como proposta, e apaga o arquivo. O dono é a pasta, não o que está escrito nele.
+
+async function fichas() {
+  const lista = json(await readTextFile(caminho("agentes.json")).catch(() => null))?.agentes;
+  return new Map((Array.isArray(lista) ? lista : []).filter((f) => /^[\w-]+$/.test(String(f?.id))).map((f) => [f.id, f]));
+}
+
+const estranhos = new Map();   // arquivo que não deu para ler -> o texto: pode estar no meio da escrita
+
+async function recolherPropostas() {
+  const raiz = caminho("agentes", "rotinas");
+  const donos = await fs.readdir(raiz).catch(() => []);
+  if (!donos.length) return;
+  let gente = null;
+  for (const dono of donos) {
+    const dir = [raiz, dono, "propostas"].join(sep());
+    const nomes = (await fs.readdir(dir).catch(() => [])).filter((n) => n.endsWith(".json"));
+    if (!nomes.length) continue;
+    const ficha = (gente ??= await fichas()).get(dono);
+    if (!ficha) continue;
+    for (const n of nomes) {
+      const arq = dir + sep() + n, slug = n.slice(0, -5);
+      const texto = await readTextFile(arq).catch(() => null);
+      const dados = json(texto);
+      if (!dados && estranhos.get(arq) !== texto) { estranhos.set(arq, texto); continue; }
+      estranhos.delete(arq);
+      const antes = await readTextFile(caminho(ARQUIVO)).catch(() => null);
+      const tudo = json(antes);
+      if (!Array.isArray(tudo?.rotinas)) return;   // o plantao.json está com erro: a proposta espera
+      const r = /^[a-z0-9][a-z0-9_-]{0,40}$/.test(slug) ? receberProposta(tudo.rotinas, dono, slug, dados) : { erro: "o nome do arquivo só pode ter letras minúsculas, números e traços" };
+      if (!r.erro) await writeTextFile(caminho(ARQUIVO), JSON.stringify(tudo, null, 2) + "\n", antes);
+      await fs.unlink(arq);
+      const ver = { name: "mod.open", args: { name: "plantao" } };
+      if (r.erro) notify({ title: `${ficha.nome} tentou criar uma rotina e não deu`, body: `Motivo: ${r.erro}. Peça a ele para tentar de novo.`, level: "warning" });
+      else if (r.tipo === "pausada") notify({ title: `${ficha.nome} pausou uma rotina`, body: r.rotina.nome ?? r.rotina.id, action: ver });
+      else notify({ title: `${ficha.nome} propôs ${r.tipo === "nova" ? "uma rotina" : "uma mudança na rotina"}`, body: `${r.rotina.nome}: ${r.rotina.quando}. Só roda depois que você aprovar.`, timeout: FICA, action: ver });
+    }
+  }
+}
+
+/** O papel, os ajustes e o modelo do dono, para a rodada abrir como ele. */
+async function comoDono(id) {
+  const ficha = (await fichas()).get(id);
+  if (!ficha) throw new Error("o agente dono desta rotina não existe mais");
+  const papel = caminho("agentes", `${id}.md`), ajustes = caminho("agentes", `${id}.json`);
+  const existe = async (p) => (await readTextFile(p).catch(() => null)) !== null;
+  if (!(await existe(papel))) throw new Error("não achei o papel do agente dono desta rotina");
+  return { programa: ficha.programa, modelo: /^[\w.-]+$/.test(String(ficha.modelo)) ? ficha.modelo : "", pasta: caminho("agentes"), trabalho: ficha.pasta, papel, ajustes: (await existe(ajustes)) ? ajustes : "" };
+}
+
 async function passo(estado, agora) {
+  try { await recolherPropostas(); } catch (e) { console.warn("plantao: propostas:", String(e?.message ?? e)); }
   const rotinas = await lerRotinas();
   if (rotinas === null) return estado; // arquivo com erro: não mexe em nada
   const vivos = await terminais();
@@ -121,7 +178,8 @@ async function passo(estado, agora) {
     try { await writeTextFile(caminho(ESTADO), novo, estado.texto); estado.texto = novo; }
     catch { estado.dados = null; } // alguém mexeu no arquivo: relê na próxima volta
   }
-  publicar({ rotinas, estado: guardado });
+  const donos = rotinas.some((r) => r.dono) ? Object.fromEntries([...(await fichas())].map(([id, f]) => [id, f.nome])) : {};
+  publicar({ rotinas, estado: guardado, donos });
   return estado;
 }
 
@@ -134,7 +192,8 @@ async function relatorios(dir) {
 
 async function iniciar(rotina, est, vivos, agora) {
   const s = sep();
-  const dir = caminho(PASTA, rotina.id);
+  const dono = rotina.dono ? await comoDono(rotina.dono) : null;
+  const dir = caminho(...pastaDe(rotina));
   await fs.mkdir(dir, { recursive: true });
   const anteriores = await relatorios(dir);
   const anterior = anteriores.length ? dir + s + anteriores[anteriores.length - 1] : null;
@@ -144,13 +203,13 @@ async function iniciar(rotina, est, vivos, agora) {
   const relatorio = dir + s + carimbo(quando) + ".md";
   const maxMinutos = Math.max(1, Math.min(24 * 60, Number(rotina.maxMinutos) || MAX_MINUTOS));
   const brief = dir + s + "rodada.md";
-  await fs.writeFile(brief, textoDaRodada(rotina, { relatorio, anterior, agora, maxMinutos }));
+  await fs.writeFile(brief, textoDaRodada(dono ? { ...rotina, pasta: rotina.pasta || dono.trabalho } : rotina, { relatorio, anterior, agora, maxMinutos }));
 
   const nome = rotina.nome ?? rotina.id;
   const mensagem = `Rotina do Plantão “${nome}”. Leia o arquivo ${brief} e faça o que ele pede, até escrever o relatório.`;
-  const argv = comandoDe(rotina, mensagem, dir);
+  const argv = comandoDe(rotina, mensagem, dir, dono);
   const aba = nomeDaAba(rotina);
-  const pasta = String(rotina.pasta ?? "").trim() || home();
+  const pasta = String(rotina.pasta || dono?.trabalho || "").trim() || home();
   // Abas antigas com o mesmo nome (uma rodada que pediu atenção fica aberta) não são esta.
   const antes = vivos.filter((t) => String(t.where ?? "").endsWith(" / " + aba)).map((t) => t.address);
   const espaco = spaces().find((x) => x.machine === null && x.name === ESPACO);
@@ -215,17 +274,18 @@ async function concluir(rotina, est, status, resumo, agora, { relatorio = false,
   est.resultado = { status, resumo, quando: agora, inicio: rd.inicio, relatorio: relatorio ? rd.relatorio : null };
   const pane = rd.terminal ? panes().find((p) => p.terminal === rd.terminal) : null;
   if (status === "ok") {
-    // Tudo certo: fecha a aba em silêncio.
+    // Tudo certo: fecha a aba em silêncio, a não ser que você queira receber o resultado toda vez.
+    if (rotina.avisar === true && relatorio) notify({ title: nome, body: resumo, timeout: FICA, action: abrirRelatorio(rd.relatorio, nome) });
     if (pane) run("tab.close", { id: pane.tab, confirmed: true });
     else if (rd.terminal) run("terminal.kill", { terminal: rd.terminal });
   } else if (status === "atencao") {
-    notify({ title: `Plantão: ${nome} pede atenção`, body: resumo, level: "warning", timeout: 0, action: abrirRelatorio(rd.relatorio, nome) });
+    notify({ title: `Plantão: ${nome} pede atenção`, body: resumo, level: "warning", timeout: FICA, action: abrirRelatorio(rd.relatorio, nome) });
   } else {
     notify({ title: `Plantão: ${nome} não terminou`, body: resumo, level: "error",
       action: foco ? { name: "agent.focus", args: { terminal: foco } } : { name: "mod.open", args: { name: "plantao" } } });
   }
   // Guarda só os últimos relatórios.
-  const dir = caminho(PASTA, rotina.id);
+  const dir = caminho(...pastaDe(rotina));
   const nomes = await relatorios(dir);
   for (const n of nomes.slice(0, Math.max(0, nomes.length - MAX_RELATORIOS))) await fs.unlink(dir + sep() + n).catch(() => {});
 }

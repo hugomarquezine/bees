@@ -1,0 +1,12 @@
+  /* ---- abas e rotinas do agente ---- */
+  .abas { display: flex; gap: 2px; flex: none; border-bottom: 1px solid var(--line); margin: 0 -2px; }
+  .abas button { height: 36px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0; background: none; color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; margin-bottom: -1px; }
+  .abas button:hover { color: var(--text); } .abas [aria-current] { color: var(--text); border-bottom-color: var(--accent); }
+  .abas .cnt { margin-left: 6px; }
+  .rotabre { display: flex; align-items: center; gap: 12px; } .rotabre .primary { flex: none; }
+  .rotq { display: flex; flex-direction: column; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); } .rotq > .lab-note { margin: -6px 0 0; }
+  .rotq .acoes { display: flex; gap: 8px; }
+  .rotav { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; cursor: pointer; } .rotav input { width: 17px; height: 17px; margin: 1px 0 0; accent-color: var(--accent); flex: none; }
+  .rotav span { display: flex; flex-direction: column; gap: 2px; } .rotav small { font-size: 12px; color: var(--muted); }
+  .card .ttl .dono { display: inline-flex; align-items: center; gap: 7px; min-width: 0; } .relat { white-space: pre-wrap; overflow-wrap: anywhere; } .detail .abas { margin: 0 -8px; }
+  @media (max-width: 720px) { .abas button { height: 44px; } }

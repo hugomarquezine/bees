@@ -192,8 +192,10 @@ export default class NovoAgente extends View {
     const memoria = caminho("agentes", "memoria", `${id}.md`), ajustes = caminho("agentes", `${id}.json`);
     await fs.mkdir(caminho("agentes", "memoria"), { recursive: true });
     if (!(await fs.exists(memoria))) await fs.writeFile(memoria, "");  // quem volta com o mesmo nome e pasta continua com a memória
-    await fs.writeFile(arquivo, textoDoPapel({ nome, papel, instrucoes, memoria }));
-    await fs.writeFile(ajustes, JSON.stringify(ajustesDoClaude(memoria), null, 2) + "\n");
+    const rotinas = caminho("agentes", "rotinas", id), plantao = caminho("plantao.json");
+    await fs.mkdir(caminho("agentes", "rotinas", id, "propostas"), { recursive: true });
+    await fs.writeFile(arquivo, textoDoPapel({ nome, papel, instrucoes, memoria, rotinas: { id, rotinas, lista: plantao } }));
+    await fs.writeFile(ajustes, JSON.stringify(ajustesDoClaude(memoria, { rotinas, lista: plantao }), null, 2) + "\n");
     const ficha = { id, nome, papel, instrucoes, ...this.rosto, programa: this.programa, modelo: this.modelo, pasta, em: Date.now() };
     const k = chave(pasta, nome);
     const lista = (await this.lerFichas()).filter((f) => chave(f.pasta, f.nome) !== k);

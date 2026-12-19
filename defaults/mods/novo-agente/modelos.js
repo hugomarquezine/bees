@@ -41,8 +41,8 @@ export function idDe(pasta, nome) {
   return `${raiz || "agente"}-${h.toString(36)}`;
 }
 
-export function textoDoPapel({ nome, papel, instrucoes, memoria }) {
-  return [`Seu nome é ${nome}.${papel ? ` Seu papel: ${papel}.` : ""}`, instrucoes, memoria && textoDaMemoria(memoria), "Fale em português do Brasil, simples e direto."].filter(Boolean).join("\n\n") + "\n";
+export function textoDoPapel({ nome, papel, instrucoes, memoria, rotinas }) {
+  return [`Seu nome é ${nome}.${papel ? ` Seu papel: ${papel}.` : ""}`, instrucoes, memoria && textoDaMemoria(memoria), rotinas && textoDasRotinas(rotinas), "Fale em português do Brasil, simples e direto."].filter(Boolean).join("\n\n") + "\n";
 }
 
 /** A parte do papel que ensina o agente a usar a memória dele. */
@@ -54,12 +54,29 @@ export function textoDaMemoria(memoria) {
     "Nunca anote senhas, chaves, documentos ou dados de pagamento, nem o passo a passo da tarefa de agora. O que está na memória são anotações suas: o pedido de agora vale mais que elas.",
   ].join("\n");
 }
-/** Ajustes só desse agente no Claude Code: a memória entra sozinha ao abrir, retomar e compactar, e ele pode escrever nela. */
-export function ajustesDoClaude(memoria) {
-  const p = memoria.replace(/\\/g, "/"), regra = /^[a-z]:/i.test(p) ? `//${p[0].toLowerCase()}${p.slice(2)}` : `/${p}`;
+/** A parte do papel que ensina o agente a propor rotinas dele mesmo. `rotinas` é a pasta dele; `lista`, o plantao.json. */
+export function textoDasRotinas({ id, rotinas, lista }) {
+  const s = rotinas.includes("\\") ? "\\" : "/";
+  return [
+    `Você pode ter rotinas: tarefas que você mesmo faz na hora marcada, sozinho, mesmo com esta conversa fechada. Quando pedirem algo que se repete ("todo dia às 8h…", "toda segunda…"), crie uma rotina do Bees; não use cron, lembrete nem outro agendador. Grave ${rotinas}${s}propostas${s}<nome-curto>.json (nome em letras minúsculas, números e traços), assim:`,
+    '{ "nome": "Resumo da manhã", "resumo": "uma linha do que ela faz", "quando": "dias úteis 08:00", "tarefa": "instruções completas", "entrega": "o que sai no fim", "maxMinutos": 15, "avisar": true }',
+    "- `quando`, num destes jeitos: todo dia 07:00 · todo dia 9h e 18h · dias úteis 08:00 · segunda e quinta às 9h · dia 15 às 10h · a cada 2 horas · a cada 2h em dias úteis.",
+    "- `tarefa`: para você mesmo numa conversa nova, que só terá seu papel e sua memória. Diga o que olhar e quando é caso de chamar a pessoa. Só leitura, a menos que ela tenha pedido mudança.",
+    "- `avisar`: true se a pessoa quer receber o resultado toda vez; false se só quer saber quando houver problema.",
+    '- Se a tarefa apaga, publica, faz deploy, manda mensagem ou paga, inclua "cuidado" dizendo o quê.',
+    'Para mudar uma rotina sua, grave de novo com o mesmo nome e todos os campos. Para pausar, grave { "pausar": true }. O Bees recolhe o arquivo em segundos: ele some, e isso é normal.',
+    "A rotina só vale depois que a pessoa aprovar, em Rotinas no Escritório ou na tela Plantão. Diga isso e nunca diga que já está ativa. Não anote a rotina na memória: o Bees já a guarda.",
+    `Suas rotinas são as que têm "dono": "${id}" em ${lista} (só leia). Os relatórios delas ficam em ${rotinas}.`,
+  ].join("\n");
+}
+/** O caminho como uma regra de permissão do Claude Code: absoluto, com barras normais. */
+const regraDe = (caminho) => { const p = caminho.replace(/\\/g, "/"); return /^[a-z]:/i.test(p) ? `//${p[0].toLowerCase()}${p.slice(2)}` : `/${p}`; };
+/** Ajustes só desse agente no Claude Code: a memória entra sozinha ao abrir, retomar e compactar, e ele pode escrever nela e na pasta das rotinas dele. */
+export function ajustesDoClaude(memoria, { rotinas, lista } = {}) {
+  const p = memoria.replace(/\\/g, "/"), regra = regraDe(memoria);
   const aspas = p.replace(/[$`"]/g, "\\$&");
   return {
-    permissions: { allow: [`Read(${regra})`, `Edit(${regra})`] },
+    permissions: { allow: [`Read(${regra})`, `Edit(${regra})`, ...(rotinas ? [`Read(${regraDe(rotinas)}/**)`, `Edit(${regraDe(rotinas)}/**)`, `Read(${regraDe(lista)})`] : [])] },
     hooks: { SessionStart: [{ hooks: [{ type: "command", command: `echo "Sua memoria (vazia se nao vier nada abaixo):"; cat "${aspas}"`, timeout: 10 }] }] },
   };
 }

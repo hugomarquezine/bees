@@ -178,13 +178,61 @@ export function sensivel(rotina) {
  * ela não roda até você aprovar de novo. Mudar só o horário não pede aprovação.
  */
 export function assinatura(rotina) {
-  const s = JSON.stringify([String(rotina?.tarefa ?? "").trim(), String(rotina?.pasta ?? "").trim(), String(rotina?.agente ?? "").trim() || "agy"]);
+  const partes = [String(rotina?.tarefa ?? "").trim(), String(rotina?.pasta ?? "").trim(), programaDe(rotina)];
+  if (rotina?.dono) partes.push(String(rotina.dono), String(rotina.modo ?? ""));
+  const s = JSON.stringify(partes);
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(16).padStart(8, "0");
 }
 
 export const liberada = (rotina) => rotina?.proposta !== true && rotina?.aprovacao === assinatura(rotina);
+
+// ---------------------------------------------------------------- rotina do próprio agente
+
+/** Quem roda: o programa escrito na rotina. Sem nada escrito, a rotina de um agente usa o Claude Code; as outras, o agy. */
+export const programaDe = (rotina) => String(rotina?.agente ?? "").trim() || (rotina?.dono ? "claude" : "agy");
+
+/** A pasta dos relatórios, a partir da casa do Bees. A do agente é dele: ele pode escrever nela. */
+export const pastaDe = (rotina) => (rotina?.dono ? ["agentes", "rotinas", String(rotina.dono), String(rotina.id)] : [PASTA, String(rotina.id)]);
+
+export const idDaRotina = (dono, nome) => `${dono}-${nome}`.slice(0, 64);
+
+/**
+ * Um agente propôs (ou mudou, ou pausou) uma rotina dele, num arquivo <nome>.json. Muda `lista`.
+ * Entra sempre como proposta: só a pessoa aprova. Devolve { erro } ou { tipo, rotina }.
+ */
+export function receberProposta(lista, dono, nome, dados) {
+  if (!dados || typeof dados !== "object" || Array.isArray(dados)) return { erro: "o arquivo não é um JSON de rotina" };
+  const id = idDaRotina(dono, nome);
+  const atual = lista.find((r) => r?.id === id);
+  if (atual && atual.dono !== dono) return { erro: "já existe outra rotina com esse nome" };
+  if (dados.pausar === true) {
+    if (!atual) return { erro: "não existe rotina com esse nome para pausar" };
+    atual.ativa = false;
+    return { tipo: "pausada", rotina: atual };
+  }
+  const texto = (v, n) => String(v ?? "").trim().slice(0, n);
+  const novo = { nome: texto(dados.nome, 60) || nome, quando: texto(dados.quando, 80), tarefa: texto(dados.tarefa, 8000) };
+  if (!novo.tarefa) return { erro: "falta a tarefa" };
+  if (!lerQuando(novo.quando)) return { erro: `não entendi o horário "${novo.quando}"` };
+  for (const [k, n] of [["resumo", 200], ["entrega", 300], ["cuidado", 300], ["pasta", 400]]) if (texto(dados[k], n)) novo[k] = texto(dados[k], n);
+  if (["claude", "agy"].includes(dados.agente)) novo.agente = dados.agente;
+  if (MODOS.includes(dados.modo)) novo.modo = dados.modo;
+  if (Number(dados.maxMinutos) >= 1) novo.maxMinutos = Math.min(24 * 60, Math.round(Number(dados.maxMinutos)));
+  novo.avisar = dados.avisar === true;
+  if (!atual) {
+    const rotina = { id, dono, ...novo, proposta: true, ativa: false };
+    lista.push(rotina);
+    return { tipo: "nova", rotina };
+  }
+  const { anterior, proposta, ...antes } = atual;
+  // Uma proposta que nunca foi aprovada não tem versão de antes para voltar.
+  const volta = anterior ?? (proposta ? null : antes);
+  for (const k of Object.keys(atual)) if (!["id", "dono", "ativa", "aprovacao", "rodarAgora"].includes(k)) delete atual[k];
+  Object.assign(atual, novo, { proposta: true }, volta ? { anterior: volta } : {});
+  return { tipo: "mudança", rotina: atual };
+}
 
 // ---------------------------------------------------------------- rodada
 
@@ -197,16 +245,23 @@ export const modoDe = (rotina) => (MODOS.includes(rotina?.modo) ? rotina.modo : 
 /**
  * O comando da aba: o agy por padrão, que não gasta o plano do Claude. `dir` é a
  * pasta da rodada (o agente precisa poder escrever o relatório lá); `mensagem` é
- * curta: só aponta para rodada.md.
+ * curta: só aponta para rodada.md. `dono` (rotina de um agente): { programa, modelo, papel, ajustes },
+ * com os caminhos do papel e dos ajustes dele; sem `modo` escrito, valem as permissões de sempre.
  */
-export function comandoDe(rotina, mensagem, dir) {
-  const agente = String(rotina?.agente ?? "").trim() || "agy";
+export function comandoDe(rotina, mensagem, dir, dono = null) {
+  const agente = programaDe(rotina);
   // Palavras separadas por espaço; aspas juntam um caminho com espaços ("C:/Meus Programas/x").
   const partes = [...agente.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]);
   const nome = semAcento(partes[0]).replace(/\.exe$/, "").split(/[\\/]/).pop();
   const modo = modoDe(rotina);
   // O PowerShell 5.1 do Windows quebra um argumento que tem aspas duplas: vira várias palavras.
   mensagem = String(mensagem).replace(/"([^"]*)"/g, "“$1”").replaceAll('"', "”");
+  if (dono && partes.length === 1 && (nome === "agy" || nome === "claude")) {
+    const modelo = dono.modelo && dono.programa === nome ? ["--model", dono.modelo] : [];
+    const permissao = MODOS.includes(rotina.modo) ? (nome === "agy" ? ["--mode", modo] : ["--permission-mode", MODO_CLAUDE[modo]]) : [];
+    if (nome === "agy") return [partes[0], ...modelo, "--add-dir", dono.pasta, ...permissao, "-i", `Leia o arquivo ${dono.papel}: ele diz quem você é. Depois: ${mensagem}`];
+    return [partes[0], ...modelo, "--append-system-prompt-file", dono.papel, ...(dono.ajustes ? ["--settings", dono.ajustes] : []), "--add-dir", dir, ...permissao, "--", mensagem];
+  }
   if (partes.length === 1 && nome === "agy") return [partes[0], "--add-dir", dir, "--mode", modo, "-i", mensagem];
   if (partes.length === 1 && nome === "claude") return [partes[0], "--add-dir", dir, "--permission-mode", MODO_CLAUDE[modo], "--", mensagem];
   if (partes.length === 1 && nome === "gemini") return [partes[0], "--include-directories", dir, "-i", mensagem];
@@ -227,6 +282,7 @@ export function textoDaRodada(rotina, { relatorio, anterior, agora, maxMinutos }
     `# Rodada do Plantão: ${rotina.nome ?? rotina.id}`,
     "",
     `Você é um agente aberto sozinho pelo Bees, na hora marcada (${new Date(agora).toLocaleString("pt-BR")}).`,
+    ...(rotina.dono ? ["Esta rotina é sua: use o que está na sua memória e anote nela o que servir para a próxima vez."] : []),
     "Ninguém está olhando agora: trabalhe sozinho, sem esperar respostas, e termine escrevendo o relatório.",
     `Pasta de trabalho: ${rotina.pasta || "(a pasta onde você abriu)"}`,
     `Tempo máximo: ${maxMinutos} minutos. Depois disso o Bees fecha esta aba.`,

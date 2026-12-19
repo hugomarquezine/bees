@@ -113,7 +113,7 @@ CSS = """
   .nova .lab-note { flex: 1; min-width: 160px; }
 """
 ler = lambda nome: open(os.path.join(AQUI, nome), encoding="utf-8").read()
-rep("</style>", CSS + ler("times-tela.css") + ler("memoria-tela.css") + "</style>")
+rep("</style>", CSS + ler("times-tela.css") + ler("memoria-tela.css") + ler("rotinas-tela.css") + "</style>")
 
 # ---------- "?" em vez de "!" e etiqueta compacta ----------
 rep('`<span class="bang${solid ? " solid" : ""}">!</span>`', '`<span class="bang${solid ? " solid" : ""}">?</span>`')
@@ -180,7 +180,7 @@ function fromLive(x, i) {
   return { id: i, address: x.address, live: true, recepcao: !!x.recepcao, sala: x.recepcao ? RECEPCAO : limpo(x.sala) || "Escritório", app: x.app,
     name: x.recepcao ? RECEPCAO : limpo(x.nome) || (nome ? (nome.length > 24 ? nome.slice(0, 23) + "…" : nome) : `${limpo(x.app)} ${x.address}`),
     status: ST[x.estado] || "idle", done: x.estado === "done",
-    cara: /^[a-z]+-[a-z]+-[a-z]+$/.test(String(x.cara)) ? x.cara : "", papel: limpo(x.papel), memoria: !!x.memoria,
+    cara: /^[a-z]+-[a-z]+-[a-z]+$/.test(String(x.cara)) ? x.cara : "", papel: limpo(x.papel), ficha: /^[\w-]+$/.test(String(x.ficha)) ? x.ficha : "", memoria: !!x.ficha,
     task: nome || limpo(x.espaco) || "Trabalhando", ask: [limpo(x.pergunta?.texto) || "Está esperando você no terminal", null],
     opcoes: (x.pergunta?.opcoes || []).map(o => ({ n: String(o.n).replace(/\D/g, "").slice(0, 1), texto: limpo(o.texto), desc: limpo(o.desc) }))
       .filter(o => o.n && !/^(type something|chat about this)\.?$/i.test(o.texto)),
@@ -260,7 +260,7 @@ function renderDetailLive(a, live) {
     main = `<form class="reply" id="replyF"><label class="sr-only" for="replyI">Mensagem para ${esc(a.name)}</label><input id="replyI" type="text" placeholder="${ocupado ? "Ele está trabalhando. Espere terminar…" : "Escreva para ele…"}" autocomplete="off" maxlength="2000"${ocupado ? " disabled" : ""}><button class="primary" type="submit"${ocupado ? " disabled" : ""}>Enviar</button></form>`;
   }
   panel.classList.add("chatting");
-  pBody.innerHTML = `<div class="detail comchat"><div class="dhead">${caraHTML(a, 44)}${pill}<span class="sala">${esc(a.room)}</span></div>${equipeHTML(a)}
+  pBody.innerHTML = `<div class="detail comchat">${abasHTML(a, "chat")}<div class="dhead">${caraHTML(a, 44)}${pill}<span class="sala">${esc(a.room)}</span></div>${equipeHTML(a)}
     <div class="chat" id="chatL" role="log" aria-live="polite" aria-label="Conversa com ${esc(a.name)}"></div>${main}
     ${a.room === "Plantão" && plPend ? `<button class="primary irpl" id="irPl">Aprovar no Plantão (${plPend})</button>` : ""}
     <div class="dfoot"><button class="secondary" id="term">Mostrar no app</button><button class="secondary" id="backList">Todos os agentes</button></div></div>`;
@@ -274,7 +274,7 @@ function renderDetailLive(a, live) {
   term.onclick = () => api("abrir", { address: a.address }).then(() => toast("Mostrando no app.")).catch(e => toast(e.message));
   backList.onclick = () => showList(null);
   const ip = document.getElementById("irPl"); if (ip) ip.onclick = () => showPlantao(ip);
-  ligarEquipe(a);
+  ligarEquipe(a); ligarAbas(a);
 }
 // ---- chat: a conversa do agente, lida do histórico do Claude Code pela ponte ----
 const conversas = new Map();  // address -> { suportado, mensagens }
@@ -391,7 +391,7 @@ function cartaoRotina(r) {
   const paraAprovar = r.situacao === "proposta" || r.situacao === "aprovar";
   const ligarAprova = r.situacao === "pausada" && !r.liberada;  // ligar uma rotina nunca aprovada é aprová-la
   const res = r.resultado;
-  const ult = res ? `<div class="res ${res.status === "atencao" ? "atencao" : ""}"><b>${res.status === "ok" ? "Tudo certo" : res.status === "atencao" ? "Pediu atenção" : "Não terminou"}</b>${res.quando ? ` · ${quandoRel(res.quando)}` : ""}${res.resumo ? `\n${esc(res.resumo)}` : ""}</div>` : "";
+  const ult = res ? `<div class="res ${res.status === "atencao" ? "atencao" : ""}"><b>${res.status === "ok" ? "Tudo certo" : res.status === "atencao" ? "Pediu atenção" : "Não terminou"}</b>${res.quando ? ` · ${quandoRel(res.quando)}` : ""}${pl.relatos?.[r.id] ? "" : res.resumo ? `\n${esc(res.resumo)}` : ""}</div>${pl.relatos?.[r.id] ? `<div class="tarefa relat">${leve(pl.relatos[r.id])}</div>` : ""}` : "";
   const quando = [r.entendi ? r.quando : `“${r.quando}” (não entendi este horário)`, !paraAprovar && r.proxima ? `próxima ${quandoRel(r.proxima)}` : ""].filter(Boolean).join(" · ");
   const risco = r.cuidado || (r.sensivel ? "A tarefa fala em apagar, publicar, deploy ou banco. Leia antes de aprovar." : "");
   const aberta = pl.abertas.has(r.id), conf = k => pl.confirmar === `${k}:${r.id}`;
@@ -407,18 +407,20 @@ function cartaoRotina(r) {
     : `${ligarAprova ? "" : `<button class="secondary" data-pl="rodar" data-id="${esc(r.id)}"${r.rodando ? " disabled" : ""}>Rodar agora</button>`}
        <button class="${ligarAprova ? "primary" : "secondary"}" data-pl="${r.situacao === "pausada" ? "ativar" : "pausar"}" data-id="${esc(r.id)}">${r.situacao === "pausada" ? (ligarAprova ? (conf("ativar") ? "Confirmar: aprovar e ativar" : "Aprovar e ativar") : "Ativar") : "Pausar"}</button>
        ${ligarAprova ? `<button class="secondary" data-pl="tarefa" data-id="${esc(r.id)}">${aberta ? "Esconder tarefa" : "Ver tarefa"}</button>` : ""}
+       ${r.temRelatorio ? `<button class="secondary" data-pl="relatorio" data-id="${esc(r.id)}">${pl.relatos?.[r.id] ? "Esconder relatório" : "Ver relatório"}</button>` : ""}
        <button class="secondary" data-pl="ajustar" data-id="${esc(r.id)}">Ajustar</button>
        <span class="sp"></span><button class="secondary danger" data-pl="apagar" data-id="${esc(r.id)}">${conf("apagar") ? "Confirmar apagar" : "Apagar"}</button>`;
   const ajuste = pl.ajuste === r.id ? `<form class="reply" data-ajuste="${esc(r.id)}"><input type="text" maxlength="1500" placeholder="O que mudar? Ex.: passa pra 7h" aria-label="O que mudar em ${esc(r.nome)}"><button class="primary" type="submit">Mandar</button></form>` : "";
-  return `<div class="card${paraAprovar ? " prop" : ""}"><div class="ttl"><span>${esc(r.nome)}</span>${sit ? `<span class="tag ${cls}">${r.ajuste && paraAprovar ? "Ajuste proposto" : sit}</span>` : ""}</div>
+  return `<div class="card${paraAprovar ? " prop" : ""}"><div class="ttl"><span${r.dono && panelMode !== "rotinas" ? ' class="dono"' : ""}>${r.donoCara && panelMode !== "rotinas" ? caraHTML({ cara: r.donoCara, status: "idle" }, 22) : ""}${esc(r.nome)}</span>${sit ? `<span class="tag ${cls}">${r.ajuste && paraAprovar ? "Ajuste proposto" : sit}</span>` : ""}</div>
     ${r.resumo ? `<div class="sub fg">${esc(r.resumo)}</div>` : ""}
-    ${paraAprovar || ligarAprova ? det : `<div class="sub">${esc(quando)}${r.agente ? ` · ${esc(r.agente)}` : ""}</div>`}
+    ${paraAprovar || ligarAprova ? det : `<div class="sub">${esc(quando)}${r.dono ? (panelMode === "rotinas" ? "" : ` · ${esc(r.donoNome)}`) : r.agente ? ` · ${esc(r.agente)}` : ""}</div>`}
     ${risco && paraAprovar ? `<div class="res atencao">⚠ ${esc(risco)}</div>` : ""}
     ${aberta ? `<div class="tarefa">${esc(r.tarefa)}</div>` : ""}${ult}
     ${r.aviso ? `<div class="res atencao">${esc(r.aviso)}</div>` : ""}
     <div class="acoes">${botoes}</div>${ajuste}</div>`;
 }
 function pintarPlantao(forcar) {
+  if (panelMode === "rotinas") return pintarRotinas(forcar);
   const el = document.getElementById("plLista"); if (!el || panelMode !== "plantao") return;
   if (!forcar && el.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;  // não atrapalha quem digita
   const props = pl.rotinas.filter(r => r.situacao === "proposta" || r.situacao === "aprovar");
@@ -433,6 +435,11 @@ function pintarPlantao(forcar) {
 function plantaoAcao(id, acao, btn) {
   const r = pl.rotinas.find(x => x.id === id); if (!r) return;
   if (acao === "tarefa") { pl.abertas.has(id) ? pl.abertas.delete(id) : pl.abertas.add(id); return pintarPlantao(true); }
+  if (acao === "relatorio") {
+    pl.relatos ??= {};
+    if (pl.relatos[id]) { delete pl.relatos[id]; return pintarPlantao(true); }
+    return api("plantaoRelatorio", { id }).then(({ dados }) => { pl.relatos[id] = dados.texto || "(vazio)"; pintarPlantao(true); }).catch(e => toast(e.message));
+  }
   if (acao === "ajustar") { pl.ajuste = pl.ajuste === id ? null : id; return pintarPlantao(true); }
   const precisaConfirmar = acao === "descartar" || acao === "apagar" || (acao === "aprovar" && (r.sensivel || r.cuidado)) || (acao === "ativar" && !r.liberada);
   if (precisaConfirmar && pl.confirmar !== `${acao}:${id}`) { pl.confirmar = `${acao}:${id}`; return pintarPlantao(true); }
@@ -574,7 +581,7 @@ function equipeHTML(a) {
   if (a.recepcao) return "";
   const opts = ["Escritório", ...setores].map(s => `<option${s === a.sala ? " selected" : ""}>${esc(s)}</option>`).join("");
   return `<div class="equipe" id="equipeB"><span class="tsk" title="${esc(a.task)}">${a.papel ? `${esc(a.papel)} · ` : ""}${esc(a.task)}</span>
-    ${a.memoria ? '<button class="link" id="memA">Memória</button>' : ""}<button class="link" id="renA">Renomear</button>
+    <button class="link" id="renA">Renomear</button>
     <label class="sr-only" for="setorS">Setor de ${esc(a.name)}</label><select id="setorS">${opts}<option value="+novo">+ Novo setor…</option></select></div>`;
 }
 function editarEquipe(a, rotulo, valor, acao, chave) {
@@ -594,7 +601,6 @@ function editarEquipe(a, rotulo, valor, acao, chave) {
 }
 function ligarEquipe(a) {
   if (a.recepcao) return;
-  if (a.memoria) memA.onclick = () => showMemoria(a);
   renA.onclick = () => editarEquipe(a, "Nome", a.name, "renomear", "nome");
   setorS.onchange = () => {
     if (setorS.value === "+novo") return editarEquipe(a, "Nome do setor (ex.: Segurança)", "", "mudarSetor", "setor");
@@ -615,9 +621,9 @@ function contarPlantao(lista) {
   document.querySelector('[data-painel=plantao]').setAttribute("aria-label", `Plantão: rotinas${n ? `, ${n} para aprovar` : ""}`);
   if (mudou && panelMode === "detail" && selected?.room === "Plantão") select(selected);
 }
-if (LIVE) { const olhar = () => api("plantao", {}).then(({ dados }) => contarPlantao(dados.rotinas)).catch(() => {}); olhar(); setInterval(olhar, 10000); }
+if (LIVE) { const olhar = () => api("plantao", {}).then(({ dados }) => { pl.rotinas = dados.rotinas; contarPlantao(dados.rotinas); }).catch(() => {}); olhar(); setInterval(olhar, 10000); }
 """
-rep("// ================= vida =================", LIVEJS.replace("// ---- Equipe: nome e setor", ler("times-tela.js") + ler("memoria-tela.js") + "// ---- Equipe: nome e setor", 1) + "\n// ================= vida =================")
+rep("// ================= vida =================", LIVEJS.replace("// ---- Equipe: nome e setor", ler("times-tela.js") + ler("memoria-tela.js") + ler("rotinas-tela.js") + "// ---- Equipe: nome e setor", 1) + "\n// ================= vida =================")
 
 rep("""makeAgents(14);
 setHeaderLogo();

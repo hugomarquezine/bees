@@ -290,6 +290,56 @@ assert.equal(relatoriosDe("mes").length, 30);
 assert.equal(relatoriosDe("mes").at(-1).startsWith("2027-01-02"), true, "o novo fica");
 passou("guarda os 30 relatórios mais novos");
 
+// --- rotina do próprio agente: ele propõe num arquivo, você aprova, e quem abre é ele
+H.vivos = []; H.espaco = true; avisos();
+const casaAg = path.join(H.home, "agentes"), propostas = path.join(casaAg, "rotinas", "bia-1", "propostas");
+fs.mkdirSync(propostas, { recursive: true });
+fs.writeFileSync(path.join(H.home, "agentes.json"), JSON.stringify({ agentes: [{ id: "bia-1", nome: "Bia", programa: "claude", modelo: "haiku", pasta: tmp }, { id: "leo-1", nome: "Leo", programa: "agy", modelo: "g-1", pasta: tmp }] }));
+for (const a of ["bia-1", "leo-1"]) { fs.writeFileSync(path.join(casaAg, a + ".md"), "papel"); fs.writeFileSync(path.join(casaAg, a + ".json"), "{}"); }
+gravar((l) => { l.length = 0; l.push(aprovada({ id: "outra", nome: "Outra", quando: "dia 28 às 4h", tarefa: "o" })); });
+const propor = (nome, d) => fs.writeFileSync(path.join(propostas, nome + ".json"), typeof d === "string" ? d : JSON.stringify(d));
+const ler = () => JSON.parse(fs.readFileSync(arq, "utf8")).rotinas;
+propor("manha", { nome: "Manhã", quando: "todo dia 8h", tarefa: "olhe o site", avisar: true, ativa: true, aprovacao: "deadbeef", dono: "leo-1", id: "outra" });
+await ate(15000);
+let bia = ler().find((r) => r.id === "bia-1-manha");
+assert.equal(ler().length, 2); assert.equal(bia.dono, "bia-1", "o dono é a pasta, não o que ele escreveu");
+assert.equal(bia.proposta, true); assert.equal(bia.ativa, false); assert.equal(bia.aprovacao, undefined, "nunca chega aprovada");
+assert.deepEqual(fs.readdirSync(propostas), [], "o arquivo é recolhido");
+assert.match(avisos()[0].title, /Bia propôs uma rotina/);
+await ate(24 * 3600000); assert.equal(abertas("Manhã").length, 0, "sem aprovar não roda");
+gravar((l) => { const r = l.find((x) => x.id === "bia-1-manha"); delete r.proposta; r.ativa = true; r.aprovacao = assinatura(r); r.rodarAgora = agora; });
+await ate(30000);
+assert.equal(abertas("Manhã").length, 1);
+const ag = abertas("Manhã")[0].args, dirBia = path.join(casaAg, "rotinas", "bia-1", "bia-1-manha"), s = path.sep;
+const jn = (...p) => [H.home, ...p].join(process.platform === "win32" ? "\\" : "/");
+assert.equal(ag.folder, tmp, "na pasta dele");
+assert.deepEqual(ag.argv.slice(0, -1), ["claude", "--model", "haiku", "--append-system-prompt-file", jn("agentes", "bia-1.md"), "--settings", jn("agentes", "bia-1.json"), "--add-dir", jn("agentes", "rotinas", "bia-1", "bia-1-manha"), "--"]);
+assert.match(fs.readFileSync(path.join(dirBia, "rodada.md"), "utf8"), /Esta rotina é sua/);
+fs.writeFileSync(est()["bia-1-manha"].rodada.relatorio, "STATUS: ok\nSite no ar.");
+await ate(15000);
+const nb = avisos(); assert.equal(nb.length, 1, "avisar: recebe o resultado mesmo com tudo certo"); assert.match(nb[0].body, /Site no ar/); assert.ok(nb[0].timeout > 3600000, "o aviso fica na tela: no Bees, 0 some na hora");
+passou("rotina do agente: proposta recolhida sem aprovação, roda como ele e entrega o resultado");
+
+propor("manha", { nome: "Manhã", quando: "todo dia 9h", tarefa: "olhe o site e o blog" });
+propor("ruim", { nome: "Ruim", quando: "lua cheia", tarefa: "x" });
+propor("quebrado", "{ no meio");
+await ate(15000);
+bia = ler().find((r) => r.id === "bia-1-manha");
+assert.equal(bia.proposta, true); assert.equal(bia.anterior.tarefa, "olhe o site"); assert.equal(R.liberada(bia), false, "mudar pede aprovação de novo");
+assert.ok(fs.existsSync(path.join(propostas, "quebrado.json")), "pode estar no meio da escrita: espera uma volta");
+await ate(15000);
+assert.deepEqual(fs.readdirSync(propostas), []); assert.equal(ler().length, 2);
+assert.equal(avisos().filter((n) => /não deu/.test(n.title)).length, 2);
+propor("manha", { pausar: true }); await ate(15000);
+assert.equal(ler().find((r) => r.id === "bia-1-manha").ativa, false); assert.ok(ler().find((r) => r.id === "outra").aprovacao, "as outras ficam como estavam");
+assert.deepEqual(comandoDe({ dono: "leo-1" }, "msg", "/d", { programa: "agy", modelo: "g-1", pasta: "/a", papel: "/a/l.md", ajustes: "" }), ["claude", "--append-system-prompt-file", "/a/l.md", "--add-dir", "/d", "--", "msg"], "dono agy: roda no Claude, sem o modelo do agy");
+assert.deepEqual(comandoDe({ dono: "leo-1", agente: "agy", modo: "plan" }, "msg", "/d", { programa: "agy", modelo: "g-1", pasta: "/a", papel: "/a/l.md" }).slice(0, 7), ["agy", "--model", "g-1", "--add-dir", "/a", "--mode", "plan"]);
+assert.notEqual(assinatura({ tarefa: "a", dono: "x" }), assinatura({ tarefa: "a", dono: "y" }));
+gravar((l) => { const r = l.find((x) => x.id === "bia-1-manha"); r.dono = "sumiu-1"; delete r.proposta; r.aprovacao = assinatura(r); r.rodarAgora = agora; });
+await ate(15000); assert.match(est()["bia-1-manha"].aviso, /não existe mais/);
+passou("rotina do agente: mudar pede aprovação, pausar vale na hora, erro avisa, dono apagado não roda");
+H.vivos = [];
+
 // --- arquivo com erro: não roda nada e avisa a tela
 fs.writeFileSync(arq, "{ quebrado");
 const total = H.runs.length;

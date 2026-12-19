@@ -17,7 +17,7 @@ import { statfs } from "node:fs/promises";
 import { homedir, cpus, totalmem, freemem, hostname } from "node:os";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { esquecer, itens, lembrar } from "./memoria.mjs";
 import { criarTimes, marca, recadoCurto } from "./times.mjs";
 
@@ -160,7 +160,7 @@ function resumo() {
       titulo: t.title || "",
       nome: nomeDe(t),
       papel: nomeLimpo(fichaDe(t)?.papel, 40),
-      memoria: !!arqMemoria(fichaDe(t)),
+      ficha: arqMemoria(fichaDe(t)) ? fichaDe(t).id : "",
       cara: caraDe(t),
       recado: recados.has(t.address) && Date.now() - recados.get(t.address).em < 30000 ? recados.get(t.address) : null,
       espaco: espaco || "",
@@ -487,12 +487,15 @@ const acoes = {
           const q = regras?.lerQuando(r.quando);
           if (q && !q.erro) { quando = curto(regras.descreverQuando(q), 80) || quando; proxima = regras.proximaVez(q, agora) || null; }
         } catch {}
+        const dono = r.dono ? fichaPorId(r.dono) : null;
         const liberada = regras ? !!regras.liberada(r) : r.proposta !== true;
         return {
-          pasta: curto(r.pasta, 200), entrega: curto(r.entrega, 200), maxMinutos: Number(r.maxMinutos) || 30, modo: curto(r.modo, 20),
-          tarefa: String(r.tarefa ?? "").slice(0, 4000), cuidado: curto(r.cuidado, 300), ajuste: !!(r.anterior && typeof r.anterior === "object"),
+          dono: curto(r.dono, 64), donoNome: r.dono ? nomeLimpo(dono?.nome) || "agente apagado" : "", donoCara: dono ? caraDaChave(`${barras(dono.pasta)}|${dono.nome}`, dono) : "", avisar: r.avisar === true,
+          quandoOriginal: curto(r.quando, 80), temRelatorio: !!est.resultado?.relatorio,
+          pasta: curto(r.pasta || dono?.pasta, 200), entrega: curto(r.entrega, 200), maxMinutos: Number(r.maxMinutos) || 30, modo: curto(r.modo, 20),
+          tarefa: String(r.tarefa ?? "").slice(0, 8000), cuidado: curto(r.cuidado, 300), ajuste: !!(r.anterior && typeof r.anterior === "object"),
           sensivel: regras ? !!regras.sensivel(r) : false, entendi: quando !== curto(r.quando, 80) || !regras,
-          id: curto(r.id, 60), nome: curto(r.nome || r.id, 60), resumo: curto(r.resumo, 200), quando, agente: curto(r.agente, 20),
+          id: curto(r.id, 60), nome: curto(r.nome || r.id, 60), resumo: curto(r.resumo, 200), quando, agente: curto(regras?.programaDe ? regras.programaDe(r) : r.agente, 20),
           // Igual à tela do Plantão: proposta é só o que um agente trouxe; desligada é pausada (ligar = aprovar).
           situacao: r.proposta === true ? "proposta" : r.ativa === false ? "pausada" : !liberada ? "aprovar" : "ativa",
           liberada: !!liberada,
@@ -554,6 +557,42 @@ acoes.plantaoMontar = async ({ texto, id }) => {
   setTimeout(tirarFoto, 600);
   return { terminal: typeof feito.terminal === "string" ? feito.terminal : null };
 };
+// O horário escrito pela pessoa, como o Bees entendeu (null: não entendeu).
+acoes.rotinaQuando = async ({ texto }) => {
+  const regras = await regrasDoPlantao(), q = regras?.lerQuando(String(texto ?? "").slice(0, 80));
+  return q ? { texto: regras.descreverQuando(q), proxima: regras.proximaVez(q, Date.now()) } : null;
+};
+// Criada ou mudada por você na tela: já vale. A do agente chega como proposta, pelo vigia do Plantão.
+acoes.rotinaSalvar = async ({ address, id, nome, quando, tarefa, avisar }) => {
+  const regras = await regrasDoPlantao(); if (!regras) throw new Error("Não achei as regras do Plantão. O Bees está atualizado?");
+  const t = agenteVivo(address); if (!t) throw new Error("Esse agente não está mais aberto.");
+  const dono = fichaDe(t)?.id; if (!arqMemoria({ id: dono })) throw new Error("Só quem foi criado em Novo agente tem rotinas.");
+  nome = String(nome ?? "").replace(/\s+/g, " ").trim().slice(0, 60); quando = String(quando ?? "").trim().slice(0, 80); tarefa = String(tarefa ?? "").trim().slice(0, 8000);
+  if (!nome || !tarefa) throw new Error("Falta o nome ou o que fazer.");
+  if (!regras.lerQuando(quando)) throw new Error("Não entendi o horário.");
+  const arq = join(CASA, "plantao.json");
+  const texto = existsSync(arq) ? readFileSync(arq, "utf8") : '{ "rotinas": [] }', dados = JSON.parse(texto);
+  if (!Array.isArray(dados?.rotinas)) throw new Error("O plantao.json está com erro.");
+  let x = id ? dados.rotinas.find(r => r?.id === id && r.dono === dono) : null;
+  if (id && !x) throw new Error("Essa rotina não existe mais.");
+  if (!x) {
+    const raiz = nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "rotina";
+    let livre = regras.idDaRotina(dono, raiz); for (let i = 2; dados.rotinas.some(r => r?.id === livre); i++) livre = regras.idDaRotina(dono, `${raiz}-${i}`);
+    dados.rotinas.push(x = { id: livre, dono, maxMinutos: 30, ativa: true });
+  } else if (x.proposta) x.ativa = true;
+  if (x.tarefa !== tarefa) delete x.resumo;  // o resumo falava da tarefa antiga
+  Object.assign(x, { nome, quando, tarefa, avisar: avisar === true });
+  delete x.proposta; delete x.anterior;
+  x.aprovacao = regras.assinatura(x);
+  if (existsSync(arq) && readFileSync(arq, "utf8") !== texto) throw new Error("O arquivo mudou agora há pouco. Tente de novo.");
+  writeFileSync(arq, JSON.stringify(dados, null, 2) + "\n");
+  return { msg: id ? `"${nome}" salva.` : `"${nome}" criada. Já está valendo.` };
+};
+acoes.plantaoRelatorio = async ({ id }) => {
+  const arq = JSON.parse(readFileSync(join(CASA, "plantao-estado.json"), "utf8")).rotinas?.[id]?.resultado?.relatorio;
+  if (!arq || !/\d{4}-\d{2}-\d{2}-\d{4}\.md$/.test(arq) || !barras(resolve(arq)).startsWith(barras(resolve(CASA)) + "/")) throw new Error("Não achei o relatório.");
+  return { texto: readFileSync(arq, "utf8").replace(/^\ufeff?\s*\**STATUS:[^\n]*\n/i, "").trim().slice(0, 20000) };
+};
 acoes.plantaoMudar = async ({ id, acao }) => {
   if (!["aprovar", "descartar", "pausar", "ativar", "rodar", "apagar"].includes(acao)) throw new Error("Ação desconhecida.");
   const regras = await regrasDoPlantao();
@@ -608,7 +647,18 @@ function chaveDe(t) {
 // As fichas do "Novo agente" (mod novo-agente): nome, papel e bichinho, achados pela pasta e aba.
 const ARQ_FICHAS = join(CASA, "agentes.json");
 let fichas = new Map(), fichasEm = -1;
-const fichaDe = (t) => fichaDaChave(chaveDe(t));
+// Na rodada de uma rotina dele, quem está na sala do Plantão é o próprio agente.
+const fichaDe = (t) => donoDaRodada(t) || fichaDaChave(chaveDe(t));
+let rodadas = new Map(), rodadasEm = -1;
+function donoDaRodada(t) {
+  const [espaco, aba] = ((t.labels && t.labels.where) || t.where || "").split(" / ");
+  if (espaco !== "Plantão" || !aba) return null;
+  const arq = join(CASA, "plantao.json");
+  let em = 0; try { em = statSync(arq).mtimeMs; } catch {}
+  if (em !== rodadasEm) try { rodadas = new Map(em ? JSON.parse(readFileSync(arq, "utf8")).rotinas.filter(r => r?.dono).map(r => [`Plantão: ${String(r.nome ?? r.id).trim()}`, r.dono]) : []); rodadasEm = em; } catch {}
+  return rodadas.has(aba) ? fichaPorId(rodadas.get(aba)) : null;
+}
+const fichaPorId = (id) => { lerFichas(); return [...fichas.values()].find(f => f.id === id) || null; };
 const fichaDaChave = (chave) => { lerFichas(); return fichas.get(chave); };
 /** O arquivo da memória dele. Só quem foi criado no "Novo agente" tem. */
 const arqMemoria = (f) => /^[\w-]+$/.test(String(f?.id)) ? join(CASA, "agentes", "memoria", `${f.id}.md`) : null;
@@ -848,8 +898,8 @@ Object.assign(acoes, {
 const DO_TIME = ["time", "timeCriar", "timeMudar", "timeEnviar", "timeParar", "timeLimpar", "timeApagar", "timeGente"];
 
 const PAINEIS = new Set(["recepcao", "plantao", "maquinas", "escritorio", "ilha", "novo-agente"]);
-const SEM_AGENTE = new Set(["painel", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar", ...DO_TIME]);  // ações que não falam com um agente
-const DEVOLVEM = new Set(["conversa", "memoria", "memoriaLembrar", "memoriaEsquecer", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar", ...DO_TIME]);   // ações que devolvem dados
+const SEM_AGENTE = new Set(["rotinaQuando", "plantaoRelatorio", "painel", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar", ...DO_TIME]);  // ações que não falam com um agente
+const DEVOLVEM = new Set(["rotinaQuando", "rotinaSalvar", "plantaoRelatorio", "conversa", "memoria", "memoriaLembrar", "memoriaEsquecer", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar", ...DO_TIME]);   // ações que devolvem dados
 
 // As regras do Plantão (hora, aprovação) são as mesmas do Bees: lê o arquivo dele, sem copiar.
 let regrasCache = null;

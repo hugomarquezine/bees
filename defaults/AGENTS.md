@@ -1536,6 +1536,9 @@ in a tab with the agent's name; an open space for that folder is reused.
 - `agentes/memoria/<id>.md` is its memory, written by that agent: one "- " line per
   subject, at most 60, no secrets. An agent edits only its own. `agentes/<id>.json`
   holds its Claude Code settings (the hook that shows it the memory).
+- `agentes/rotinas/<id>/propostas/<name>.json`: a routine that agent proposes for
+  itself; Bees moves it to `plantao.json` (`dono`: its id) as a proposal. Reports
+  stay in `agentes/rotinas/<id>/<routine>/`. Never write `aprovacao`.
 - The Escritório and the Ilha find an agent's card by folder + tab name, so
   renaming the tab drops its character and role there. Agents without a card get a
   fixed character.

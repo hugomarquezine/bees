@@ -14,7 +14,7 @@ import { appHome, checking, closeOverlay, home, pickFolder, props, readTextFile,
 import * as fs from "fs/promises";
 import {
   ARQUIVO, COMPARTILHADO, ESPACO, MAX_MINUTOS, PASTA,
-  assinatura, descreverQuando, lerQuando, lerRelatorio, liberada, proximaVez, sensivel,
+  assinatura, descreverQuando, lerQuando, lerRelatorio, liberada, programaDe, proximaVez, sensivel,
 } from "./regras.js";
 
 const json = (s) => { try { return JSON.parse(s); } catch { return null; } };
@@ -219,7 +219,7 @@ export default class Plantao extends View {
       nome: InputState.new({ value: r.nome ?? "", placeholder: "Ex.: Sites no ar" }),
       quando: InputState.new({ value: r.quando ?? "", placeholder: "dias úteis 07:00 · a cada 2 horas · segunda e quinta às 9h" }),
       pasta: InputState.new({ value: r.pasta ?? "", placeholder: "Pasta onde o agente trabalha" }),
-      agente: InputState.new({ value: r.agente ?? "agy", placeholder: "agy" }),
+      agente: InputState.new({ value: programaDe(r), placeholder: "agy" }),
       entrega: InputState.new({ value: r.entrega ?? "", placeholder: "O que sai no fim. Ex.: lista dos sites fora do ar" }),
       maxMinutos: InputState.new({ value: String(r.maxMinutos ?? MAX_MINUTOS), placeholder: String(MAX_MINUTOS) }),
       tarefa: TextareaState.new({ value: r.tarefa ?? "", placeholder: "O que o agente deve fazer, para alguém que não sabe nada da conversa.", rows: 6 }),
@@ -249,7 +249,7 @@ export default class Plantao extends View {
     const id = this.form.id;
     this.mudar(cx, (lista) => {
       const atual = id ? lista.find((x) => x.id === id) : null;
-      const dados = { nome: v.nome, quando: v.quando, pasta: v.pasta, agente: v.agente || "agy", entrega: v.entrega, maxMinutos: max, tarefa: v.tarefa };
+      const dados = { nome: v.nome, quando: v.quando, pasta: v.pasta, agente: v.agente || programaDe({ dono: atual?.dono }), entrega: v.entrega, maxMinutos: max, tarefa: v.tarefa };
       const x = atual ?? { id: idDe(v.nome, new Set(lista.map((y) => y.id))), ativa: true };
       Object.assign(x, dados);
       delete x.proposta; delete x.anterior;
@@ -335,10 +335,11 @@ export default class Plantao extends View {
       .when(Boolean(r.resumo), (el) => el.child(div().text_size(12.5).text_color(t.foreground).line_height("18px").child(String(r.resumo))))
       .when(ajuste && Boolean(mudancas(r)), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(`Muda: ${mudancas(r)}.`)))
       .child(v_flex().gap(3).pt(2)
+        .when(Boolean(r.dono), (el) => el.child(this.linhaRotulo(t, "Agente", this.publicado()?.donos?.[r.dono] ?? "agente apagado")))
         .child(this.linhaRotulo(t, "Quando", q ? descreverQuando(q) : `"${r.quando ?? ""}" (não entendi este horário)`))
         .child(this.linhaRotulo(t, "Pasta", r.pasta || "não definida"))
         .child(this.linhaRotulo(t, "Entrega", r.entrega || "não definida"))
-        .child(this.linhaRotulo(t, "Tempo máximo", `${Number(r.maxMinutos) || MAX_MINUTOS} min · ${r.agente || "agy"}${r.modo === "auto" ? " · roda comandos sem perguntar" : ""}`)))
+        .child(this.linhaRotulo(t, "Tempo máximo", `${Number(r.maxMinutos) || MAX_MINUTOS} min · ${programaDe(r)}${r.modo === "auto" ? " · roda comandos sem perguntar" : ""}`)))
       .when(Boolean(risco), (el) => el.child(div().text_size(12).text_color(t.blocked).line_height("17px").child("⚠ " + risco)))
       .when(aberta, (el) => el.child(div().p(9).rounded(7).bg(t.raised).text_size(11.5).text_color(t.muted ?? t.dim).line_height("17px").child(String(r.tarefa ?? ""))))
       .child(h_flex().pt(4).gap(6).items_center()
@@ -386,7 +387,7 @@ export default class Plantao extends View {
     const detalhes = [
       q ? descreverQuando(q) : "horário inválido",
       ativa && q ? `próxima: ${quandoFoi(proximaVez(q, agora), agora)}` : null,
-      r.agente || "agy",
+      r.dono ? `${this.publicado()?.donos?.[r.dono] ?? "agente apagado"}, no ${programaDe(r)}` : programaDe(r),
     ].filter(Boolean).join("  ·  ");
     const ajusteBox = this.caixaAjuste(t, r);
     return v_flex().id(`rotina-${r.id}`).gap(5).p(12).rounded(9).border_1().border_color(t.border).bg(t.background)
@@ -441,7 +442,7 @@ export default class Plantao extends View {
         .when(Boolean(p) && !p.erro && todas.length === 0, (el) => el.child(div().py(14).text_size(12.5).text_color(t.dim)
           .child("Nenhuma rotina ainda. Escreva acima o que você quer que rode sozinho."))))
       .when(Boolean(this.aviso), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(this.aviso)))
-      .child(div().text_size(11).text_color(t.dim).child("Rodam no space Plantão com o agy, que não gasta o plano do Claude. Só avisam quando algo pede atenção."));
+      .child(div().text_size(11).text_color(t.dim).child("Rodam no space Plantão. As dos seus agentes usam o Claude; as outras, o agy. Só avisam quando algo pede atenção."));
   }
 
   campo(t, rotulo, elemento, dica) {

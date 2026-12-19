@@ -2,14 +2,13 @@
 let memAddr = null, memItens = null, memFora = [];  // memFora: o que você acabou de esquecer, para desfazer
 function showMemoria(a) {
   memAddr = a.address; memItens = null; memFora = [];
-  openPanel("memoria"); cabecaPainel(`Memória de ${a.name}`); panel.classList.add("chatting");
-  backP.classList.add("fica"); backP.innerHTML = `<span aria-hidden="true">←</span> ${esc(a.name)}`;
-  backP.onclick = () => { const x = agents.find(y => y.address === a.address); x ? select(x) : showList(null); };
-  pBody.innerHTML = `<div class="pnl"><p class="pdesc">O que ${esc(a.name)} leva de uma conversa para outra. ${a.recepcao ? "" : "Ele anota sozinho enquanto trabalha, e você pode ensinar ou apagar."}</p>
+  openPanel("memoria"); cabecaPainel(a.name); panel.classList.add("chatting");
+  pBody.innerHTML = `<div class="pnl">${abasHTML(a, "memoria")}<p class="pdesc">O que ${esc(a.name)} leva de uma conversa para outra. As anotações acontecem durante o trabalho, e você pode ensinar ou apagar.</p>
     <ul class="mem" id="memL" aria-live="polite"><li class="lab-note">Carregando…</li></ul>
     <form class="reply" id="memF"><label class="sr-only" for="memI">Ensinar algo a ${esc(a.name)}</label><input id="memI" maxlength="400" autocomplete="off" placeholder="Ex.: responder sempre em tópicos curtos"><button class="primary" type="submit">Ensinar</button></form>
-    <p class="lab-note">Ele lê a memória quando abre ou retoma a conversa. O que você mudar agora vale a partir daí. Não guarde senhas aqui.</p></div>`;
+    <p class="lab-note">A memória é lida ao abrir ou retomar a conversa. O que você mudar agora vale a partir daí. Não guarde senhas aqui.</p></div>`;
   const pedir = (acao, corpo = {}) => api(acao, { address: a.address, ...corpo }).then(r => { if (memAddr === a.address) { memItens = r.dados.itens; pintarMemoria(a); } });
+  ligarAbas(a);
   memF.onsubmit = e => {
     e.preventDefault(); const v = memI.value.trim(); if (!v) return memI.focus();
     const b = memF.querySelector("button"); b.disabled = true;

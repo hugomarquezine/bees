@@ -47,6 +47,8 @@ Campos (JSON):
 | `entrega` | o que sai no fim, concreto: "lista dos sites fora do ar, com o erro de cada um" |
 | `maxMinutos` | tempo máximo; 30 se não souber (checagem simples: 10 a 15) |
 | `tarefa` | as instruções completas para um agente que não sabe nada da conversa (veja abaixo) |
+| `avisar` | `true` se a pessoa quer receber o resultado toda vez; sem ele, só há aviso quando algo pede atenção |
+| `dono` | só existe nas rotinas de um agente criado em "Novo agente": mantenha como está, e nunca ponha numa rotina nova |
 | `cuidado` | só se a tarefa apaga, publica, faz deploy, paga ou mexe em banco: uma linha dizendo o quê |
 | `proposta` | sempre `true` |
 | `ativa` | sempre `false` numa rotina nova |
