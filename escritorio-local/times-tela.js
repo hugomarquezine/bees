@@ -91,7 +91,7 @@ const carregarTime = () => { const id = timeAberto; return api("time", { time: i
 function showTime(id, from) {
   const t = times.find(x => x.id === id);
   openPanel("time", from); cabecaPainel(t?.nome || "Time"); panel.classList.add("chatting");
-  backP.classList.add("fica"); backP.innerHTML = '<span aria-hidden="true">←</span> Times'; backP.onclick = () => showTimes();
+  backP.classList.add("fica"); backP.innerHTML = `${FX_I.volta}Times`; backP.onclick = () => showTimes();
   timeAberto = id; timeDados = null; timeSig = "";
   pBody.innerHTML = `<div class="detail comchat time"><div class="tmtopo"><div class="quem" id="timeQ" aria-label="Quem está no time"></div><button class="link" id="timeAj">Ajustes</button></div>
     <div class="chat" id="timeL" role="log" aria-live="polite" aria-label="Conversa do time"><div class="chat-vazio">Carregando…</div></div>
@@ -121,7 +121,7 @@ function showTime(id, from) {
 function formTime(id) {
   openPanel("timeForm"); cabecaPainel(id ? "Ajustes do time" : "Novo time"); panel.classList.add("chatting");
   const volta = () => id ? showTime(id) : showTimes();
-  backP.classList.add("fica"); backP.innerHTML = `<span aria-hidden="true">←</span> ${id ? "Voltar ao time" : "Times"}`; backP.onclick = volta;
+  backP.classList.add("fica"); backP.innerHTML = `${FX_I.volta}${id ? "Voltar ao time" : "Times"}`; backP.onclick = volta;
   pBody.innerHTML = `<div class="pnl"><p class="lab-note">Carregando…</p></div>`;
   Promise.all([api("timeGente", {}), id ? api("time", { time: id }) : null]).then(([g, d]) => {
     if (panelMode !== "timeForm") return;

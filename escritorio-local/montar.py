@@ -346,7 +346,7 @@ function marcarPaineis(mode) {
 }
 function cabecaPainel(titulo) {
   pTitle.textContent = titulo; selected = null; filter = null;
-  pTabs.className = ""; pTabs.innerHTML = '<button class="secondary back" id="backP"><span aria-hidden="true">←</span> Todos os agentes</button>';
+  pTabs.className = ""; pTabs.innerHTML = `<button class="secondary back" id="backP">${FX_I.volta}Todos os agentes</button>`;
   backP.onclick = () => showList(null);
 }
 function noBees(nome, msg, btn) {
@@ -525,7 +525,7 @@ function pintarGrupo() {
 const carregarGrupo = () => api("grupo", {}).then(({ dados }) => { grupoMsgs = dados.mensagens; pintarGrupo(); });
 function showGrupo(from) {
   openPanel("grupo", from); cabecaPainel("Todos");
-  backP.classList.add("fica"); backP.innerHTML = '<span aria-hidden="true">←</span> Times'; backP.onclick = () => showTimes();
+  backP.classList.add("fica"); backP.innerHTML = `${FX_I.volta}Times`; backP.onclick = () => showTimes();
   panel.classList.add("chatting");
   pBody.innerHTML = `<div class="detail comchat grupo">
     <div class="gaviso" id="grupoAviso" hidden></div>

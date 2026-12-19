@@ -151,6 +151,14 @@ $PEDIDO = {
           <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="#C7C7CC"/></Trigger>
           <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
     </Style>
+    <Style x:Key="Ambar" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Foreground" Value="#1C1405"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="b" CornerRadius="15" Background="#F2B53A" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#F6C561"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="#D99F2B"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style x:Key="Topo" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
@@ -199,7 +207,7 @@ $S = @{
 # A janela transparente é redesenhada inteira a cada quadro: fechada, ela fica baixinha e gasta bem menos.
 $LARGURA = 432.0; $CIMA = 8.0; $ALTA = 660.0; $BAIXA = 116.0
 $CINZA = "#A1A1A8"
-$COR = @{ pergunta = "#FF9F0A"; falhou = "#FF453A"; trabalhando = "#30D158"; terminou = "#30D158"; ociosa = "#8E8E93" }
+$COR = @{ pergunta = "#F2B53A"; falhou = "#FF453A"; trabalhando = "#30D158"; terminou = "#30D158"; ociosa = "#8E8E93" }
 $pinceis = @{}
 function Pincel($c) { if (-not $pinceis[$c]) { $b = New-Object Windows.Media.SolidColorBrush ([Windows.Media.ColorConverter]::ConvertFromString($c)); $b.Freeze(); $pinceis[$c] = $b }; $pinceis[$c] }
 function Anima { [Windows.SystemParameters]::ClientAreaAnimation }
@@ -275,7 +283,7 @@ function Botao($conteudo, $estilo, $nome, $aoClicar, $tag) {
   $b
 }
 # O sinal de cada estado: bolinha com ?, ! ou ✓; trabalhando são quatro barrinhas que se mexem.
-function Sinal($e, $tam = 18, $texto = "") {
+function Sinal($e, $tam = 18, $texto = "", $fluxo = "") {
   $p = New-Object Windows.Controls.StackPanel; $p.Orientation = "Horizontal"; $p.VerticalAlignment = "Center"
   if ($e -eq "trabalhando") {
     if ($texto) { $t = Texto $texto $COR[$e] 12 "0,0,7,0"; $t.FontWeight = "SemiBold"; $t.TextWrapping = "NoWrap"; $t.VerticalAlignment = "Center"; [void]$p.Children.Add($t) }
@@ -294,11 +302,15 @@ function Sinal($e, $tam = 18, $texto = "") {
   } elseif ($e -in "pergunta", "falhou", "terminou") {
     $g = New-Object Windows.Controls.Grid; $g.Width = $tam; $g.Height = $tam
     $c = New-Object Windows.Shapes.Ellipse; $c.Fill = Pincel $COR[$e]; [void]$g.Children.Add($c)
-    if ($e -eq "terminou") {
+    if ($fluxo -eq "sua" -and -not $texto) {
+      # Um olho: é para você olhar. O "certo" fica só para o que terminou.
+      $m = New-Object Windows.Shapes.Path; $m.Data = [Windows.Media.Geometry]::Parse("M0,4 C2,1.2 4,0 6.5,0 C9,0 11,1.2 13,4 C11,6.8 9,8 6.5,8 C4,8 2,6.8 0,4 Z M6.5,3.9 L6.5,4.1"); $m.Stroke = Pincel "#1C1405"; $m.StrokeThickness = $tam * 0.085
+      $m.StrokeStartLineCap = "Round"; $m.StrokeEndLineCap = "Round"; $m.StrokeLineJoin = "Round"; $m.Stretch = "Uniform"; $m.Width = $tam * 0.62; $m.HorizontalAlignment = "Center"; $m.VerticalAlignment = "Center"
+    } elseif ($e -eq "terminou") {
       $m = New-Object Windows.Shapes.Path; $m.Data = [Windows.Media.Geometry]::Parse("M0,3.6 L2.9,6.5 L8.2,0.6"); $m.Stroke = Pincel "#000000"; $m.StrokeThickness = 1.9
       $m.StrokeStartLineCap = "Round"; $m.StrokeEndLineCap = "Round"; $m.StrokeLineJoin = "Round"; $m.Stretch = "Uniform"; $m.Width = $tam * 0.5; $m.HorizontalAlignment = "Center"; $m.VerticalAlignment = "Center"
     } else {
-      $m = Texto $(if ($texto) { $texto } elseif ($e -eq "falhou") { "!" } else { "?" }) "#000000" ($tam * 0.68) "0,-1,0,0"; $m.FontWeight = "Bold"; $m.HorizontalAlignment = "Center"; $m.VerticalAlignment = "Center"
+      $m = Texto $(if ($texto) { $texto } elseif ($e -eq "falhou" -or $fluxo -eq "erro") { "!" } else { "?" }) "#000000" ($tam * 0.68) "0,-1,0,0"; $m.FontWeight = "Bold"; $m.HorizontalAlignment = "Center"; $m.VerticalAlignment = "Center"
     }
     [void]$g.Children.Add($m); [void]$p.Children.Add($g)
   }
@@ -445,16 +457,23 @@ function Detalhe-Time($a) {
 # O fluxo: o que chegou para você conferir, com Aprovar e o campo para pedir mudança.
 function Detalhe-Fluxo($a) {
   $c = New-Object Windows.Controls.StackPanel; $f = $a.fluxo; $sit = $f.situacao
-  if ($sit.texto) { $tb = Texto $sit.texto "#FFFFFF" 15 "2,0,2,8"; $tb.LineHeight = 21; [void]$c.Children.Add($tb) }
+  if ($sit.texto) { $tb = Texto $sit.texto "#FFFFFF" 15 "2,0,2,12"; $tb.LineHeight = 20; if ($sit.estado -ne "andando") { $tb.FontWeight = "SemiBold" }; [void]$c.Children.Add($tb) }
   if ($sit.estado -in "sua", "pronto" -and $f.previa) {
-    $tb = Texto (([string]$f.previa -replace '(?m)^#{1,4}\s+', '' -replace '\*\*|`', '').Trim()) $(if ($sit.texto) { "#D1D1D6" } else { "#FFFFFF" }) 13.5 "2,0,2,12"; $tb.LineHeight = 19; $tb.MaxHeight = 190; $tb.TextTrimming = "CharacterEllipsis"
+    # Quem entregou em cinza, título em destaque, o resto corrido.
+    $tb = Texto "" "#E5E5EA" 14 "2,0,2,12"; $tb.LineHeight = 20; $tb.MaxHeight = 182; $tb.TextTrimming = "CharacterEllipsis"
+    $linhas = @(([string]$f.previa -replace '\*\*|`', '' -replace '(?m)^\s*[-*]\s+', "$([char]0x2022) ").Trim() -split "\r?\n" | Where-Object { $_.Trim() }); $i = 0
+    foreach ($l in $linhas) {
+      $t = New-Object Windows.Documents.Run ($l -replace '^#{1,6}\s+', '' -replace '^(.{1,40} entregou):$', '$1')
+      if ($l -match '^.{1,40} entregou:$') { $t.Foreground = Pincel $CINZA; $t.FontSize = 12 } elseif ($l -match '^#{1,6}\s') { $t.Foreground = Pincel "#FFFFFF"; $t.FontWeight = "SemiBold" }
+      if ($i++) { [void]$tb.Inlines.Add((New-Object Windows.Documents.LineBreak)) }; [void]$tb.Inlines.Add($t)
+    }
     [void]$c.Children.Add($tb)
   }
   if ($sit.estado -in "sua", "erro") {
     $g = New-Object Windows.Controls.Primitives.UniformGrid; $g.Rows = 1; $i = 0
-    $ops = @(if ($sit.estado -eq "sua") { , @("Aprovar", "aprovar", "Aprovado. $($a.nome) continua.") } else { @("Tentar de novo", "denovo", "Tentando de novo."), @("Seguir sem", "seguir", "Seguindo sem essa parte.") })
+    $ops = @(if ($sit.estado -eq "sua") { , @("Aprovar", "aprovar", "Aprovado. $($a.nome) continua.") } else { @("Tentar de novo", "denovo", "Tentando de novo."), @("Seguir sem $($sit.quem)".Trim(), "seguir", "Seguindo sem essa parte.") })
     foreach ($o in $ops) {
-      $b = Botao $o[0] $(if ($i) { $null } else { "Cheio" }) "$($o[0]): $($a.nome)" {
+      $b = Botao $o[0] $(if ($i -or $sit.texto -match "limite de uso") { $null } else { "Ambar" }) "$($o[0]): $($a.nome)" {
         param($o, $ev)
         if ($S.enviando -or [DateTime]::Now -lt $S.liberaEm) { return }
         Pedir "fluxoResponder" $o.Tag.dados $o.Tag.aviso
@@ -531,7 +550,8 @@ function Selecionado {
 function Desenhar-Painel {
   $ordem = @(@(Com-Estado "pergunta") + @(Com-Estado "falhou") + @(Com-Estado "trabalhando") + @(Com-Estado "ociosa") | Where-Object { $_ })
   $sel = Selecionado
-  $aviso = if ([DateTime]::Now -lt $S.avisoAte) { $S.aviso } else { $null }
+  # O "Aprovado" de antes não fica em cima de uma falha ou pergunta nova.
+  $aviso = if ([DateTime]::Now -lt $S.avisoAte -and -not ($S.aviso.ok -and $sel.pergunta)) { $S.aviso } else { $null }
   # Só redesenha quando algo que aparece mudou (senão o que você está digitando piscaria).
   $chave = "$($sel.address)|$($S.enviando)|$($aviso.texto)|$($Rede.ligada)|$($Rede.erro)|" +
     (($ordem | ForEach-Object { "$($_.address),$($_.nome),$($_.cara),$($_.papel),$(Lugar $_),$(Estado-De $_),$(if ((Estado-De $_) -eq 'trabalhando') { Ha-Quanto $_ })" }) -join ";") + "|" + $(if ($sel.pergunta) { ConvertTo-Json $sel.pergunta -Compress -Depth 5 }) + $(if ($sel.time) { ConvertTo-Json @($sel.time.pedidos, $sel.time.ultima.id) -Compress -Depth 5 }) + $(if ($sel.fluxo) { ConvertTo-Json @($sel.fluxo.situacao, $sel.fluxo.previa) -Compress -Depth 5 })
@@ -603,13 +623,13 @@ function Desenhar-Capsula {
   $sub = ""; $quem = if ($lista.Count) { $lista } else { $S.agentes }; $sinal = $e; $texto = ""
   if ($S.modo -eq "aviso") {
     $quem = @($alvo); $sinal = $S.alerta.tipo; $titulo = [string]$alvo.nome
-    $sub = switch ($sinal) { "pergunta" { $q = Limpo $alvo.pergunta.texto; if ($q) { $q } else { "Precisa de você" } } "falhou" { "Parou com erro" } default { if ($alvo.time) { "Resposta pronta" } else { "Terminou" } } }
+    $sub = switch ($sinal) { "pergunta" { $q = Limpo $alvo.pergunta.texto; if ($q) { $(if ($alvo.fluxo.situacao.estado -eq "sua") { "Sua vez: " }) + $q } else { "Precisa de você" } } "falhou" { "Parou com erro" } default { if ($alvo.time) { "Resposta pronta" } else { "Terminou" } } }
     $frase = "$titulo`: $sub"
   } elseif ($sel) {
     $quem = @($sel); $sinal = Estado-De $sel; $titulo = [string]$sel.nome
     $sub = (@((Limpo $sel.papel), (Lugar $sel), $(if ($sinal -ne "trabalhando") { $ROTULO[$sinal] })) | Where-Object { $_ }) -join " · "
     if ($sel.time -and $sinal -eq "trabalhando") { $sub = Fazendo $sel.time }
-    if ($sel.fluxo -and $sinal -eq "trabalhando") { $sub = "Etapa $($sel.fluxo.situacao.etapa) de $($sel.fluxo.total)" }
+    if ($sel.fluxo -and $sinal -ne "ociosa") { $sub = "Etapa $($sel.fluxo.situacao.etapa) de $($sel.fluxo.total)" + $(if ($sinal -eq "pergunta") { if ($sel.fluxo.situacao.estado -eq "sua") { ", sua vez" } else { ", precisa de você" } }) }
     if ($sinal -eq "trabalhando") { $texto = Ha-Quanto $sel }
   } else {
     $titulo = $frase
@@ -623,7 +643,7 @@ function Desenhar-Capsula {
   $grande = $S.modo -in "aviso", "aberta"
   $ui.Quem.Child = Turma $quem
   $ui.Lado.Children.Clear()
-  if ($sinal -ne "ociosa") { [void]$ui.Lado.Children.Add((Sinal $sinal $(if ($grande) { 26 } else { 20 }) $texto)) }
+  if ($sinal -ne "ociosa") { [void]$ui.Lado.Children.Add((Sinal $sinal $(if ($grande) { 26 } else { 20 }) $texto $(if (@($quem).Count -eq 1 -and @($quem)[0].fluxo) { @($quem)[0].fluxo.situacao.estado }))) }
   $ui.Frase.Text = $titulo; $ui.Frase.FontSize = $(if ($grande) { 17 } else { 13 })
   $ui.Sub.Text = $sub; $ui.Sub.Visibility = $(if ($sub) { "Visible" } else { "Collapsed" })
   $ui.Dizeres.Visibility = $(if ($S.modo -eq "capsula") { "Hidden" } else { "Visible" })
@@ -635,7 +655,7 @@ function Desenhar-Capsula {
     $S.brilho = $brilho; $ui.Fundo.Effect = $null
     if ($brilho) { $d = New-Object Windows.Media.Effects.DropShadowEffect; $d.Color = (Pincel $brilho).Color; $d.BlurRadius = 18; $d.ShadowDepth = 0; $d.Opacity = $(if ($brilho -eq "#000000") { 0.6 } else { 0.5 }); $ui.Fundo.Effect = $d }
   }
-  [Windows.Automation.AutomationProperties]::SetName($ui.Topo, "$frase. " + $(if ($S.aberta) { "Fechar" } else { "Abrir" }))
+  [Windows.Automation.AutomationProperties]::SetName($ui.Topo, "$($frase -replace '([.?!])$', ''). " + $(if ($S.aberta) { "Fechar" } else { "Abrir" }))
 }
 
 # O tamanho de cada modo, e a mola que leva de um ao outro.

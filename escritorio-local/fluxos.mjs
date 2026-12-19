@@ -75,7 +75,7 @@ export function criarFluxos({ casa, mundo, agora = Date.now, entrega = criarEntr
     });
     if (parte.nota) blocos.push(`Você já fez esta etapa. O que você entregou:\n${corta(parte.antes, 8000)}`, `A pessoa conferiu e pediu mudança:\n${corta(parte.nota, 4000)}\nRefaça e entregue a versão completa, não só o que mudou.`);
     blocos.push(INI + corta(parte.texto, 4000) + FIM);
-    blocos.push(`Faça só esta etapa e não adiante as próximas.${seguinte?.tipo === "voce" ? " Depois dela a pessoa confere e decide se segue." : ""} Se criar arquivos, diga o caminho completo.\n${entrega.ondeResponder(parte, "o Bees")}\n${semBagunca} Fale em português do Brasil.`);
+    blocos.push(`Faça só esta etapa e não adiante as próximas.${seguinte?.tipo === "voce" ? " Depois dela a pessoa confere e decide se segue." : ""} Se criar um arquivo para a pessoa, salve na sua pasta da biblioteca, se você tiver uma, e diga o caminho completo.\n${entrega.ondeResponder(parte, "o Bees")}\n${semBagunca} Fale em português do Brasil.`);
     return blocos.join("\n\n");
   }
 
@@ -120,8 +120,8 @@ export function criarFluxos({ casa, mundo, agora = Date.now, entrega = criarEntr
     if (r.fim) return { estado: r.como, em: r.fim };
     const e = atual(r), base = { etapa: r.passo + 1, vez: e.vez, em: e.desde || r.em };
     if (e.estado === "sua") return { ...base, estado: "sua", texto: e.texto || "Veja se está bom para seguir." };
-    if (e.estado === "erro") return { ...base, estado: "erro", texto: e.feitas.filter((x) => x.estado === "erro").map((x) => `${nomeDe(x)} ${x.motivo}.`).join(" ") };
-    return { ...base, em: r.em, estado: "andando", texto: e.feitas.filter((x) => ATIVAS.has(x.estado)).map((x) => `${nomeDe(x)}: ${{ pergunta: "precisa de você", fila: "na fila", ocupado: "terminando outra coisa antes", abrindo: "abrindo" }[estadoVisivel(x)] || "trabalhando"}`).join(", ") };
+    if (e.estado === "erro") return { ...base, estado: "erro", quem: e.feitas.filter((x) => x.estado === "erro").map(nomeDe).join(" e "), texto: e.feitas.filter((x) => x.estado === "erro").map((x) => `${nomeDe(x)} ${x.motivo}.`).join(" ") };
+    return { ...base, em: r.em, estado: "andando", texto: e.feitas.filter((x) => ATIVAS.has(x.estado)).map((x) => `${nomeDe(x)} ${{ pergunta: "precisa de você", fila: "na fila", ocupado: "terminando outra coisa antes", abrindo: "abrindo" }[estadoVisivel(x)] || "trabalhando"}`).join(", ") };
   }
   const verParte = (p) => ({ id: p.id, quem: p.quem, nome: nomeDe(p), cara: caraDe(p), address: mundo.achar(p.quem)?.address || null, texto: p.texto, estado: estadoVisivel(p), resposta: p.resposta || "", motivo: p.motivo || "", nota: p.nota || "", desde: p.mandadaEm || p.em });
 
@@ -132,7 +132,7 @@ export function criarFluxos({ casa, mundo, agora = Date.now, entrega = criarEntr
     resumo() {
       return [...fluxos.values()].sort((a, b) => (b.rodada?.em || b.em) - (a.rodada?.em || a.em)).map((f) => ({
         id: f.id, nome: f.nome, mexeu: f.mexeu, membros: gente(f), etapas: f.etapas.length, ...(f.rodada && { total: f.rodada.etapas.length }), situacao: situacao(f),
-        previa: f.rodada ? corta(entregas(f.rodada).map((p) => (f.rodada.etapas.some((e) => e.feitas?.length > 1) ? `${nomeDe(p)}: ` : "") + p.resposta).join("\n\n"), 700) : "",
+        previa: f.rodada ? corta(entregas(f.rodada).map((p) => `${nomeDe(p)} entregou:\n${p.resposta}`).join("\n\n"), 700) : "",
       }));
     },
     ver({ fluxo }) {
