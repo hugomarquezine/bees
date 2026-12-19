@@ -1536,6 +1536,9 @@ in a tab with the agent's name; an open space for that folder is reused.
 - The Escritório and the Ilha find an agent's card by folder + tab name, so
   renaming the tab drops its character and role there. Agents without a card get a
   fixed character.
+- Teams are in `times/<id>.json`, owned by the bridge (it rewrites them): do not
+  edit them. An agent in a team gets messages starting with `[time #…]`; it hands
+  a part over by ending its answer with `PASSAR PARA Nome: …`.
 
 ## The Ilha
 

@@ -1,0 +1,42 @@
+  /* ---- Times ---- */
+  .pilha { display: inline-flex; align-items: center; flex: none; } .pilha .cara + .cara { margin-left: -10px; }
+  .pilha .mais { margin-left: 3px; font-size: 12px; color: var(--muted); }
+  .cara.sem { display: inline-grid; place-items: center; border-radius: 50%; background: var(--line-strong); font-size: 12px; font-weight: 700; }
+  .tml { display: flex; flex-direction: column; gap: 2px; } .tml.fim { border-top: 1px solid var(--line); padding-top: 8px; }
+  .tmc { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 8px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .tmc:hover { background: var(--panel-2); }
+  .tmt { display: flex; flex-direction: column; min-width: 0; flex: 1; } .tmt .nm { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 7px; }
+  .tmt .sub { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tmt .sub.ativo { color: #8ee8c6; }
+  .tmt .tmnova { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .link { background: none; border: 0; padding: 4px 2px; color: var(--accent); font: inherit; font-size: 12.5px; cursor: pointer; } .link:hover { text-decoration: underline; }
+  .tmtopo { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; } .tmtopo .link { flex: none; }
+  .chipn .cara { margin-left: -4px; } .chipn .coord { color: var(--muted); font-size: 11px; }
+  .time .chat { max-height: none; min-height: 60px; gap: 14px; }
+  .time .chat-vazio .pilha { margin-bottom: 12px; }
+  .time .msg .gq { display: block; font-size: 11.5px; font-weight: 700; margin-bottom: 2px; color: var(--muted); }
+  .tmm { display: flex; gap: 9px; align-items: flex-start; } .tmx { min-width: 0; flex: 1; }
+  .tmq { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; min-height: 22px; } .tmq .rot { color: var(--muted); font-size: 12.5px; }
+  .tmb { font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .tmb code, .tmb + code { font: 12.5px ui-monospace, Consolas, monospace; background: #ffffff10; padding: 1px 4px; border-radius: 4px; }
+  .tmm.passou .tmb, .tmm.parte .tmb { color: var(--muted); font-size: 13px; }
+  .tmb .link { display: block; }
+  .tma { align-self: center; text-align: center; font-size: 12px; color: var(--muted); max-width: 300px; }
+  #timeE { display: flex; flex-direction: column; gap: 8px; max-height: 34vh; overflow: auto; flex: none; scrollbar-width: thin; } #timeE[hidden] { display: none; }
+  .espera { border: 1px solid var(--line-strong); border-radius: 12px; background: var(--panel-2); padding: 8px 10px 4px; }
+  .espera .ecima { display: flex; align-items: center; gap: 8px; font-size: 13px; } .espera .sp, .acoes .sp { flex: 1; }
+  .espera .conta { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: #1c1405; }
+  .espera ul { list-style: none; margin: 0; padding: 0; } .espera li { display: flex; align-items: center; gap: 8px; padding: 6px 0; } .espera li + li { border-top: 1px solid var(--line); }
+  .espera .tmt .nm { font-size: 13px; } .espera li button { height: 30px; padding: 0 10px; font-size: 12.5px; flex: none; }
+  .reply textarea { flex: 1; min-width: 0; height: 40px; max-height: 140px; resize: none; background: var(--bg); border: 1px solid var(--line-strong); color: var(--text); border-radius: 10px; padding: 9px 12px; font: inherit; line-height: 20px; scrollbar-width: thin; }
+  .time .reply { align-items: flex-end; }
+  .tmcampo { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 600; } .tmcampo .lab-note { display: inline; font-weight: 400; }
+  .tmcampo input, .tmcampo textarea { font: inherit; font-size: 13.5px; font-weight: 400; background: var(--bg); color: var(--text); border: 1px solid var(--line-strong); border-radius: 10px; padding: 9px 12px; resize: vertical; }
+  .tmg { border: 0; margin: 0; padding: 0; min-width: 0; } .tmg legend { font-size: 13px; font-weight: 600; padding: 0; margin-bottom: 4px; }
+  .tmi { display: flex; align-items: center; gap: 8px; border-radius: 10px; padding-right: 6px; } .tmi:hover { background: var(--panel-2); }
+  .tmi label { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; padding: 7px 6px; cursor: pointer; } .tmi input { width: 17px; height: 17px; accent-color: var(--accent); flex: none; }
+  .cuida { flex: none; height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--line-strong); background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+  .cuida[aria-pressed=true] { border-color: var(--accent); color: var(--text); } .cuida[hidden] { display: none; }
+  .pnl > .acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .pnl > .acoes .secondary { height: 36px; font-size: 12.5px; padding: 0 11px; }
+  #backP.fica { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; margin: 0 14px 10px; font-size: 12.5px; }
+  aside.chatting .pnl { padding-inline: 8px; }
+  @media (max-width: 720px) { aside.chatting { width: auto; } .reply textarea, .tmcampo input, .tmcampo textarea { font-size: 16px; } .espera li button, .cuida { height: 40px; } }

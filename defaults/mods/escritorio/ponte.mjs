@@ -12,18 +12,19 @@
 
 import { createServer } from "node:http";
 import { spawn, execFile } from "node:child_process";
-import { existsSync, statSync, readFileSync, writeFileSync, mkdirSync, openSync, readSync, closeSync, fstatSync } from "node:fs";
+import { existsSync, statSync, readFileSync, writeFileSync, mkdirSync, openSync, readSync, closeSync, fstatSync, unlinkSync, readdirSync } from "node:fs";
 import { statfs } from "node:fs/promises";
 import { homedir, cpus, totalmem, freemem, hostname } from "node:os";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
+import { criarTimes, marca, recadoCurto } from "./times.mjs";
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const PORTA = Number((process.argv.find(a => a.startsWith("--porta=")) || "--porta=47900").split("=")[1]);
 const TOKEN = randomBytes(24).toString("hex");
 // Versão = impressão do próprio arquivo: quando o Bees atualiza, a ponte nova troca a velha.
-const VERSAO = createHash("sha256").update(readFileSync(fileURLToPath(import.meta.url))).digest("hex").slice(0, 12);
+const VERSAO = createHash("sha256").update(readFileSync(fileURLToPath(import.meta.url))).update(readFileSync(join(DIR, "times.mjs"))).digest("hex").slice(0, 12);
 const HC = process.env.HC_BIN || "hc";
 const arg = (nome) => { const a = process.argv.find(x => x.startsWith(`--${nome}=`)); return a ? a.slice(nome.length + 3) : null; };
 const CASA = arg("casa") || join(homedir(), ".config", "bees");
@@ -143,7 +144,7 @@ function ehRecepcao(t) {
 }
 
 function resumo() {
-  const lista = [];
+  const lista = [], noTime = times.trabalhando();
   for (const t of terminais.values()) {
     if (!ehAgente(t)) continue;
     const onde = (t.labels && t.labels.where) || t.where || "";
@@ -165,11 +166,12 @@ function resumo() {
       aba: aba || "",
       pasta: t.cwd || "",
       recepcao: ehRecepcao(t),
+      noTime: noTime.has(chaveDe(t)),
       pergunta: (pend || t.status.state === "blocked") && p ? { texto: p.texto, opcoes: p.opcoes, livre: p.livre || null, sugerida: p.sugerida || null } : null,
     });
   }
   lista.sort((a, b) => a.sala.localeCompare(b.sala) || a.nome.localeCompare(b.nome) || a.address.localeCompare(b.address, undefined, { numeric: true }));
-  return { versao, agentes: lista, setores: equipe.setores, em: Date.now() };
+  return { versao, agentes: lista, setores: equipe.setores, times: times.resumo(), em: Date.now() };
 }
 
 function avisarClientes() {
@@ -194,6 +196,7 @@ async function aplicarFoto(lista) {
   terminais = novo;
   await Promise.all(leituras.map(atualizarPergunta));
   avisarClientes();
+  times.andar();
 }
 
 // Quem mandou o último recado para este agente: a Recepção ("Pedido que chegou pela Recepção")
@@ -290,7 +293,7 @@ function perguntaDe(ent) {
   // o Claude Code põe "Type something" logo depois das opções: é por ele que vai uma resposta livre
   return { texto, opcoes, livre: opcoes.length ? String(opcoes.length + 1) : null };
 }
-function mensagensDe(arquivo, bytes) {
+function mensagensDe(arquivo, bytes, max = 120) {
   const saida = [];
   let pendente = null;  // { id, texto, opcoes, livre }
   for (const linha of lerFim(arquivo, bytes).split("\n")) {
@@ -314,8 +317,10 @@ function mensagensDe(arquivo, bytes) {
         continue;
       }
       if (p.type === "text") {
-        const t = String(p.text || "").trim();
+        // mensagem longa: o Claude Code embrulha em <pasted_content id="…">, mas o texto é da pessoa
+        const t = String(p.text || "").replace(/<\/?pasted_content\b[^>]*>/g, "").trim();
         if (!t || t.startsWith("<")) continue; // comandos internos e avisos do sistema
+        if (o.isApiErrorMessage) { saida.push({ quem: "agente", tipo: "texto", texto: t.slice(0, 500), falhou: true, em: o.timestamp || null }); continue; }  // limite de uso, login, rede
         const quem = o.type === "user" ? "voce" : "agente";
         const ult = saida[saida.length - 1];
         if (ult && ult.quem === quem && quem === "agente" && ult.tipo === "texto") ult.texto += "\n\n" + t;
@@ -325,7 +330,7 @@ function mensagensDe(arquivo, bytes) {
       }
     }
   }
-  return { mensagens: saida.slice(-120), pendente: pendente && { texto: pendente.texto, opcoes: pendente.opcoes, livre: pendente.livre } };
+  return { mensagens: saida.slice(-max), pendente: pendente && { texto: pendente.texto, opcoes: pendente.opcoes, livre: pendente.livre } };
 }
 // O arquivo da conversa de um agente Claude Code: null se não for um, "" se ainda não tem.
 async function arquivoDaConversa(address) {
@@ -345,7 +350,10 @@ async function conversaDoAgente(address) {
   if (!arq) return { suportado: true, mensagens: [] };
   const { mensagens, pendente } = mensagensDe(arq);
   marcarPendente(address, pendente);
-  return { suportado: true, mensagens };
+  return { suportado: true, mensagens: mensagens.map(m => {
+    const r = m.quem === "voce" && recadoCurto(m.texto);
+    return r ? { ...m, time: r.time, texto: r.texto } : m;
+  }) };
 }
 
 // A cada 3 s vê se algum Claude Code parado está esperando resposta (AskUserQuestion).
@@ -598,22 +606,22 @@ function chaveDe(t) {
 // As fichas do "Novo agente" (mod novo-agente): nome, papel e bichinho, achados pela pasta e aba.
 const ARQ_FICHAS = join(CASA, "agentes.json");
 let fichas = new Map(), fichasEm = -1;
-function fichaDe(t) {
+const fichaDe = (t) => fichaDaChave(chaveDe(t));
+const fichaDaChave = (chave) => { lerFichas(); return fichas.get(chave); };
+function lerFichas() {
   let em = 0; try { em = statSync(ARQ_FICHAS).mtimeMs; } catch {}
   if (em !== fichasEm) {
     try { fichas = new Map(em ? JSON.parse(readFileSync(ARQ_FICHAS, "utf8")).agentes.map(f => [`${barras(f.pasta)}|${f.nome}`, f]) : []); fichasEm = em; } catch {}
   }
-  return fichas.get(chaveDe(t));
 }
 const FORMAS = ["favo", "gota", "abelha", "flor", "polen", "folha", "cogumelo", "pote"];  // a colmeia é da Recepção
 const CORES = ["mel", "laranja", "coral", "rosa", "uva", "lavanda", "azul", "mar", "menta", "folha", "cafe", "nuvem"];
 const OLHOS = ["conta", "brilho", "sono", "oculos"];
 /** O bichinho: "forma-cor-olhos". Quem não tem ficha ganha um fixo, tirado da pasta e aba. */
-function caraDe(t) {
-  if (ehRecepcao(t)) return "colmeia-mel-conta";
-  const f = fichaDe(t);
+const caraDe = (t) => ehRecepcao(t) ? "colmeia-mel-conta" : caraDaChave(chaveDe(t), fichaDe(t));
+function caraDaChave(chave, f) {
   if (f && (FORMAS.includes(f.forma) || f.forma === "colmeia") && CORES.includes(f.cor) && OLHOS.includes(f.olhos)) return `${f.forma}-${f.cor}-${f.olhos}`;
-  const h = createHash("sha256").update(chaveDe(t)).digest();
+  const h = createHash("sha256").update(chave).digest();
   return `${FORMAS[h[0] % FORMAS.length]}-${CORES[h[1] % CORES.length]}-${OLHOS[h[2] % 2]}`;
 }
 function nomeDe(t) {
@@ -698,6 +706,8 @@ Object.assign(acoes, {
       for (const m of finais.slice(-12))
       {
         // O recado que a Recepção passou chega como se fosse seu: mostra de onde veio.
+        const doTime = m.quem === "voce" && recadoCurto(m.texto);
+        if (doTime) { itens.push({ address: t.address, nome: quem, time: doTime.time, texto: doTime.texto.slice(0, 1500), em: m.em }); continue; }
         const daRecepcao = m.quem === "voce" && /^Pedido que chegou pela Recepção:\s*/i.test(m.texto);
         itens.push({ address: t.address, nome: quem, voce: m.quem === "voce" && !daRecepcao, recepcao: daRecepcao,
           texto: (daRecepcao ? m.texto.replace(/^Pedido que chegou pela Recepção:\s*/i, "") : m.texto).slice(0, 1500), em: m.em });
@@ -737,9 +747,96 @@ Object.assign(acoes, {
   },
 });
 
+// ---------------- Times: vários agentes no mesmo pedido (a regra mora em times.mjs) ----------------
+const PASTA_RESPOSTAS = join(CASA, "agentes", "respostas");
+const acharPorChave = (chave) => [...terminais.values()].find(t => ehAgente(t) && !ehRecepcao(t) && chaveDe(t) === chave);
+const leTranscricao = (chave) => { const t = acharPorChave(chave); return t ? t.status.app === "claude-code" : fichaDaChave(chave)?.programa === "claude"; };
+// Resposta que ninguém buscou (a parte foi parada): some no dia seguinte.
+try { for (const f of readdirSync(PASTA_RESPOSTAS)) if (/^[0-9a-f]{8}\.md$/.test(f) && Date.now() - statSync(join(PASTA_RESPOSTAS, f)).mtimeMs > 86400000) unlinkSync(join(PASTA_RESPOSTAS, f)); } catch {}
+function porQueParou(t) {
+  const m = t.match(/limit\b.*?resets\s+([^()]+)/i);
+  if (m) return `bateu no limite de uso do Claude, que volta às ${m[1].trim()}`;
+  return /limit/i.test(t) ? "bateu no limite de uso do Claude" : /log ?in|authenticat/i.test(t) ? "precisa entrar de novo na conta do Claude" : "parou com erro do programa. Veja no terminal dele";
+}
+const times = criarTimes({ casa: CASA, mundo: {
+  avisar: () => avisarClientes(),
+  achar(chave) {
+    const t = acharPorChave(chave);
+    return t ? { address: t.address, estado: t.status.state, cara: caraDe(t), perguntando: pendentes.has(t.address) } : null;
+  },
+  conhecer(chave) {
+    const t = acharPorChave(chave), f = fichaDaChave(chave);
+    if (t) return { nome: nomeDe(t), papel: nomeLimpo(f?.papel, 40), cara: caraDe(t) };
+    const nome = equipe.nomes[chave] || f?.nome;
+    return nome ? { nome: nomeLimpo(nome), papel: nomeLimpo(f?.papel, 40), cara: caraDaChave(chave, f) } : null;
+  },
+  async abrir(chave) {
+    const f = fichaDaChave(chave);
+    if (!f) throw new Error("está fechado. Abra a aba dele no Bees e peça de novo");
+    // A aba dele existe, mas ainda sem o programa: pode ser o Bees retomando a conversa dele agora.
+    for (let i = 0; i < 20 && [...terminais.values()].some(t => t.state === "live" && chaveDe(t) === chave); i++) {
+      if (acharPorChave(chave)) return;
+      await new Promise(ok => setTimeout(ok, 1000));
+    }
+    const { comando } = await import(pathToFileURL(join(CASA, "mods", "novo-agente", "modelos.js")).href);
+    const pastaDosPapeis = join(CASA, "agentes");
+    const { argv } = comando({ programa: f.programa, modelo: f.modelo, run: [f.programa === "agy" ? "agy" : "claude"], arquivo: join(pastaDosPapeis, `${f.id}.md`), pastaDosPapeis });
+    const espaco = (JSON.parse(await rodarApp(["ls"])).spaces || []).find(s => s.machine === null && s.folder && barras(s.folder) === barras(f.pasta));
+    const pedido = { folder: f.pasta, argv, focus: false };
+    const r = JSON.parse(await rodarApp(["do", ...(espaco ? ["tab.new", JSON.stringify({ ...pedido, space: espaco.id, name: f.nome })] : ["space.new", JSON.stringify({ ...pedido, machine: "", tab: f.nome })])]));
+    if (r.error) throw new Error("não abriu: " + String(r.error).slice(0, 120));
+    setTimeout(tirarFoto, 600);
+  },
+  mandar: (address, texto) => rodar(["send", address, texto], { timeout: 90000 }).then(() => { setTimeout(tirarFoto, 400); }),
+  interromper: (address) => rodar(["interrupt", address], { timeout: 15000 }),
+  arquivo: (chave, id) => { if (leTranscricao(chave)) return null; mkdirSync(PASTA_RESPOSTAS, { recursive: true }); return join(PASTA_RESPOSTAS, `${id}.md`); },
+  async resposta(address, id, chave) {
+    if (!leTranscricao(chave)) {
+      const arq = join(PASTA_RESPOSTAS, `${id}.md`);
+      try {
+        if (Date.now() - statSync(arq).mtimeMs < 1500) return { chegou: true };
+        const texto = readFileSync(arq, "utf8").replace(/^\ufeff/, "").trim().slice(0, 20000);
+        if (texto) unlinkSync(arq);  // já está no canal do time
+        return { chegou: true, texto };
+      } catch { return null; }
+    }
+    const arq = await arquivoDaConversa(address);
+    if (!arq) return { chegou: false };
+    const { mensagens } = mensagensDe(arq, 12 << 20, Infinity);
+    const i = mensagens.findLastIndex(m => m.quem === "voce" && m.texto.startsWith(marca(id)));
+    if (i < 0) return { chegou: false };
+    const fim = mensagens.findIndex((m, k) => k > i && m.quem === "voce");
+    const dele = mensagens.slice(i + 1, fim < 0 ? undefined : fim), ult = dele.at(-1);
+    if (ult?.falhou) return { chegou: true, falha: porQueParou(ult.texto) };
+    return { chegou: true, texto: ult?.tipo === "texto" ? ult.texto : "", resto: dele.findLast(m => m.tipo === "texto")?.texto || "" };
+  },
+} });
+setInterval(() => times.andar().catch(e => console.error("[ponte] times:", e.message)), 1500);
+Object.assign(acoes, {
+  async time(d) { return times.conversa(d); },
+  async timeCriar(d) { return times.criar(d); },
+  async timeMudar(d) { return times.mudar(d); },
+  async timeEnviar(d) { return times.enviar(d); },
+  async timeParar(d) { return times.parar(d); },
+  async timeLimpar(d) { return times.limpar(d); },
+  async timeApagar(d) { return times.apagar(d); },
+  // Quem pode entrar num time: os agentes abertos e os que você já criou.
+  async timeGente() {
+    const lista = new Map();
+    lerFichas();
+    for (const t of terminais.values()) {
+      if (!ehAgente(t) || ehRecepcao(t) || salaDe(t, ((t.labels?.where || t.where || "").split(" / "))[0]) === "Plantão") continue;
+      if (!lista.has(chaveDe(t))) lista.set(chaveDe(t), { chave: chaveDe(t), nome: nomeDe(t), papel: nomeLimpo(fichaDe(t)?.papel, 40), cara: caraDe(t), pasta: t.cwd || "", aberto: true });
+    }
+    for (const [chave, f] of fichas) if (!lista.has(chave)) lista.set(chave, { chave, nome: nomeLimpo(equipe.nomes[chave] || f.nome), papel: nomeLimpo(f.papel, 40), cara: caraDaChave(chave, f), pasta: f.pasta, aberto: false });
+    return { gente: [...lista.values()] };
+  },
+});
+const DO_TIME = ["time", "timeCriar", "timeMudar", "timeEnviar", "timeParar", "timeLimpar", "timeApagar", "timeGente"];
+
 const PAINEIS = new Set(["recepcao", "plantao", "maquinas", "escritorio", "ilha", "novo-agente"]);
-const SEM_AGENTE = new Set(["painel", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar"]);  // ações que não falam com um agente
-const DEVOLVEM = new Set(["conversa", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar"]);   // ações que devolvem dados
+const SEM_AGENTE = new Set(["painel", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar", ...DO_TIME]);  // ações que não falam com um agente
+const DEVOLVEM = new Set(["conversa", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar", ...DO_TIME]);   // ações que devolvem dados
 
 // As regras do Plantão (hora, aprovação) são as mesmas do Bees: lê o arquivo dele, sem copiar.
 let regrasCache = null;

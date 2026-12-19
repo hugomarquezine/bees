@@ -315,7 +315,8 @@
   .grupo .chat { max-height: none; min-height: 0; }
   .grupo .msg .gq { display: block; font-size: 11.5px; font-weight: 700; margin-bottom: 2px; background: none; border: 0; padding: 0; color: var(--muted); font-family: inherit; cursor: default; text-align: left; }
   .grupo .msg button.gq { cursor: pointer; } .grupo .msg button.gq:hover { text-decoration: underline; }
-  .grupo .msg.rec { background: transparent; border: 1px dashed var(--line-strong); color: var(--muted); }
+  .msg.rec .gq { display: block; font-size: 11.5px; font-weight: 700; margin-bottom: 2px; }
+  .msg.rec { background: transparent; border: 1px dashed var(--line-strong); color: var(--muted); }
   .gaviso { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #ff7a5a1a; border: 1px solid #ff7a5a55; font-size: 12.5px; }
   .gaviso[hidden] { display: none; } .gaviso button { height: 30px; padding: 0 10px; flex: none; }
   .quem { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -340,6 +341,48 @@
   .nova textarea { resize: vertical; min-height: 64px; background: var(--bg); color: var(--text); border: 1px solid var(--line-strong); border-radius: 10px; padding: 9px 11px; font: inherit; font-size: 13.5px; line-height: 1.45; }
   .nova textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .nova .lab-note { flex: 1; min-width: 160px; }
+  /* ---- Times ---- */
+  .pilha { display: inline-flex; align-items: center; flex: none; } .pilha .cara + .cara { margin-left: -10px; }
+  .pilha .mais { margin-left: 3px; font-size: 12px; color: var(--muted); }
+  .cara.sem { display: inline-grid; place-items: center; border-radius: 50%; background: var(--line-strong); font-size: 12px; font-weight: 700; }
+  .tml { display: flex; flex-direction: column; gap: 2px; } .tml.fim { border-top: 1px solid var(--line); padding-top: 8px; }
+  .tmc { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 8px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .tmc:hover { background: var(--panel-2); }
+  .tmt { display: flex; flex-direction: column; min-width: 0; flex: 1; } .tmt .nm { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 7px; }
+  .tmt .sub { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tmt .sub.ativo { color: #8ee8c6; }
+  .tmt .tmnova { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .link { background: none; border: 0; padding: 4px 2px; color: var(--accent); font: inherit; font-size: 12.5px; cursor: pointer; } .link:hover { text-decoration: underline; }
+  .tmtopo { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; } .tmtopo .link { flex: none; }
+  .chipn .cara { margin-left: -4px; } .chipn .coord { color: var(--muted); font-size: 11px; }
+  .time .chat { max-height: none; min-height: 60px; gap: 14px; }
+  .time .chat-vazio .pilha { margin-bottom: 12px; }
+  .time .msg .gq { display: block; font-size: 11.5px; font-weight: 700; margin-bottom: 2px; color: var(--muted); }
+  .tmm { display: flex; gap: 9px; align-items: flex-start; } .tmx { min-width: 0; flex: 1; }
+  .tmq { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; min-height: 22px; } .tmq .rot { color: var(--muted); font-size: 12.5px; }
+  .tmb { font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .tmb code, .tmb + code { font: 12.5px ui-monospace, Consolas, monospace; background: #ffffff10; padding: 1px 4px; border-radius: 4px; }
+  .tmm.passou .tmb, .tmm.parte .tmb { color: var(--muted); font-size: 13px; }
+  .tmb .link { display: block; }
+  .tma { align-self: center; text-align: center; font-size: 12px; color: var(--muted); max-width: 300px; }
+  #timeE { display: flex; flex-direction: column; gap: 8px; max-height: 34vh; overflow: auto; flex: none; scrollbar-width: thin; } #timeE[hidden] { display: none; }
+  .espera { border: 1px solid var(--line-strong); border-radius: 12px; background: var(--panel-2); padding: 8px 10px 4px; }
+  .espera .ecima { display: flex; align-items: center; gap: 8px; font-size: 13px; } .espera .sp, .acoes .sp { flex: 1; }
+  .espera .conta { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: #1c1405; }
+  .espera ul { list-style: none; margin: 0; padding: 0; } .espera li { display: flex; align-items: center; gap: 8px; padding: 6px 0; } .espera li + li { border-top: 1px solid var(--line); }
+  .espera .tmt .nm { font-size: 13px; } .espera li button { height: 30px; padding: 0 10px; font-size: 12.5px; flex: none; }
+  .reply textarea { flex: 1; min-width: 0; height: 40px; max-height: 140px; resize: none; background: var(--bg); border: 1px solid var(--line-strong); color: var(--text); border-radius: 10px; padding: 9px 12px; font: inherit; line-height: 20px; scrollbar-width: thin; }
+  .time .reply { align-items: flex-end; }
+  .tmcampo { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 600; } .tmcampo .lab-note { display: inline; font-weight: 400; }
+  .tmcampo input, .tmcampo textarea { font: inherit; font-size: 13.5px; font-weight: 400; background: var(--bg); color: var(--text); border: 1px solid var(--line-strong); border-radius: 10px; padding: 9px 12px; resize: vertical; }
+  .tmg { border: 0; margin: 0; padding: 0; min-width: 0; } .tmg legend { font-size: 13px; font-weight: 600; padding: 0; margin-bottom: 4px; }
+  .tmi { display: flex; align-items: center; gap: 8px; border-radius: 10px; padding-right: 6px; } .tmi:hover { background: var(--panel-2); }
+  .tmi label { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; padding: 7px 6px; cursor: pointer; } .tmi input { width: 17px; height: 17px; accent-color: var(--accent); flex: none; }
+  .cuida { flex: none; height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--line-strong); background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+  .cuida[aria-pressed=true] { border-color: var(--accent); color: var(--text); } .cuida[hidden] { display: none; }
+  .pnl > .acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .pnl > .acoes .secondary { height: 36px; font-size: 12.5px; padding: 0 11px; }
+  #backP.fica { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; margin: 0 14px 10px; font-size: 12.5px; }
+  aside.chatting .pnl { padding-inline: 8px; }
+  @media (max-width: 720px) { aside.chatting { width: auto; } .reply textarea, .tmcampo input, .tmcampo textarea { font-size: 16px; } .espera li button, .cuida { height: 40px; } }
 </style>
 </head>
 <body>
@@ -357,8 +400,8 @@
     <button class="chip" data-f="idle" aria-pressed="false"><span class="mk"><span class="ring"></span></span><b id="nIdle">0</b><span class="w">livres</span></button>
   </div>
   <span class="spacer"></span>
-  <button class="ghost" data-painel="grupo" aria-pressed="false" aria-controls="panel" aria-label="Grupo: todos os agentes numa conversa" title="Grupo" hidden>
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.2c0-.9.7-1.6 1.6-1.6h7.8c.9 0 1.6.7 1.6 1.6v5c0 .9-.7 1.6-1.6 1.6H7.2L4.4 13v-2.2h-.3c-.9 0-1.6-.7-1.6-1.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.4 6.7h5.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="lbt">Grupo</span></button>
+  <button class="ghost" data-painel="times" aria-pressed="false" aria-controls="panel" aria-label="Times: vários agentes no mesmo pedido" title="Times" hidden>
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.2c0-.9.7-1.6 1.6-1.6h7.8c.9 0 1.6.7 1.6 1.6v5c0 .9-.7 1.6-1.6 1.6H7.2L4.4 13v-2.2h-.3c-.9 0-1.6-.7-1.6-1.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.4 6.7h5.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="lbt">Times</span><span class="cnt" id="tmCnt" hidden></span></button>
   <button class="ghost" data-painel="recepcao" aria-pressed="false" aria-controls="panel" aria-label="Recepção: pedir algo a um agente" title="Recepção" hidden>
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 11.5a5 5 0 0 1 10 0M2 11.5h12M8 6.5v-1.5M6.8 5h2.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="lbt">Recepção</span></button>
   <button class="ghost" data-painel="plantao" aria-pressed="false" aria-controls="panel" aria-label="Plantão: rotinas" title="Plantão" hidden>
@@ -1315,6 +1358,7 @@ function aplicar(d) {
   initialNow();
   if (panelMode === "recepcao" && recepcaoViva()) select(recepcaoViva());
   if (panelMode === "grupo") pintarGrupo();
+  chegouTimes(d.times);
   for (const a of agents) if (a.recado && recadosVistos.get(a.address) !== a.recado.em) {
     recadosVistos.set(a.address, a.recado.em);
     voar(agents.find(x => x.address === a.recado.de), a);
@@ -1386,6 +1430,7 @@ function chatHTML(d) {
     if (m.tipo === "ferramenta") { ferr.push(m); continue; }
     fecha();
     const t = m.texto.length > 1800 ? m.texto.slice(0, 1800) + "…" : m.texto;
+    if (m.time) { out.push(`<div class="msg ele rec"><span class="gq">Time ${esc(m.time)}</span>${leve(t)}</div>`); continue; }
     out.push(`<div class="msg ${m.quem === "voce" ? "eu" : "ele"}${m.novo ? " novo" : ""}">${leve(t)}</div>`);
   }
   fecha();
@@ -1430,7 +1475,7 @@ function enviar(a, acao, extra, ok, btn) {
 const recepcaoViva = () => agents.find(a => a.recepcao);
 function marcarPaineis(mode) {
   document.querySelectorAll("[data-painel]").forEach(b => b.setAttribute("aria-pressed",
-    mode === b.dataset.painel || (b.dataset.painel === "recepcao" && mode === "detail" && !!selected?.recepcao)));
+    mode === b.dataset.painel || (b.dataset.painel === "times" && ["time", "timeForm", "grupo"].includes(mode)) || (b.dataset.painel === "recepcao" && mode === "detail" && !!selected?.recepcao)));
 }
 function cabecaPainel(titulo) {
   pTitle.textContent = titulo; selected = null; filter = null;
@@ -1584,6 +1629,7 @@ function grupoHTML() {
   return grupoMsgs.map(m => {
     const t = m.texto.replace(/^\(no grupo\)\s*/, "");
     const curto = t.length > 900 ? t.slice(0, 900) + "…" : t;
+    if (m.time) return `<div class="msg ele rec"><span class="gq">Time ${esc(m.time)} → ${esc(m.nome)}</span>${leve(curto)}</div>`;
     if (m.recepcao) return `<div class="msg ele rec"><span class="gq">Recepção → ${esc(m.nome)}</span>${leve(curto)}</div>`;
     return m.voce
       ? `<div class="msg eu"><span class="gq">Você → ${esc(m.nome)}</span>${leve(curto)}</div>`
@@ -1604,7 +1650,8 @@ function pintarGrupo() {
 }
 const carregarGrupo = () => api("grupo", {}).then(({ dados }) => { grupoMsgs = dados.mensagens; pintarGrupo(); });
 function showGrupo(from) {
-  openPanel("grupo", from); cabecaPainel("Grupo");
+  openPanel("grupo", from); cabecaPainel("Todos");
+  backP.classList.add("fica"); backP.innerHTML = '<span aria-hidden="true">←</span> Times'; backP.onclick = () => showTimes();
   panel.classList.add("chatting");
   pBody.innerHTML = `<div class="detail comchat grupo">
     <div class="gaviso" id="grupoAviso" hidden></div>
@@ -1656,6 +1703,165 @@ function voar(de, para) {
   };
   requestAnimationFrame(passo);
 }
+// ---- Times: o canal de um grupo de agentes, com quem faz o quê, Parar e o resultado final ----
+let times = [], timeAberto = null, timeDados = null, timeSig = "";
+const tmExpandidas = new Set();
+let tmVistos = {}; try { tmVistos = JSON.parse(localStorage.getItem("bees-times-vistos") || "{}"); } catch {}
+const caraM = (m, tam) => m.cara ? caraHTML({ cara: m.cara, status: m.status || "idle" }, tam) : `<span class="cara sem" aria-hidden="true" style="width:${tam}px;height:${tam}px">${esc((m.nome || "?")[0])}</span>`;
+const pilha = (membros, tam) => `<span class="pilha">${membros.slice(0, 4).map(m => caraM(m, tam)).join("")}${membros.length > 4 ? `<span class="mais">+${membros.length - 4}</span>` : ""}</span>`;
+const tmNovidade = t => !!t.ultima && tmVistos[t.id] !== t.ultima.id;
+function tmVer(t) { if (!t?.ultima || tmVistos[t.id] === t.ultima.id) return; tmVistos[t.id] = t.ultima.id; try { localStorage.setItem("bees-times-vistos", JSON.stringify(tmVistos)); } catch {} contarTimes(); }
+function contarTimes() {
+  const n = times.filter(t => tmNovidade(t) && t.id !== timeAberto).length;
+  tmCnt.hidden = !n; tmCnt.textContent = n;
+  document.querySelector("[data-painel=times]").setAttribute("aria-label", `Times: vários agentes no mesmo pedido${n ? `, ${n} com resposta nova` : ""}`);
+}
+let timesAntes = null;
+function chegouTimes(lista) {
+  times = Array.isArray(lista) ? lista : [];
+  if (timesAntes) for (const t of times) if (t.ultima && timesAntes.get(t.id) !== t.ultima.id && !t.pedidos.length && !(panelMode === "time" && timeAberto === t.id)) toast(`O time ${t.nome} respondeu.`);
+  timesAntes = new Map(times.map(t => [t.id, t.ultima?.id]));
+  if (panelMode === "times") pintarTimes();
+  if (panelMode === "time") {
+    const t = times.find(x => x.id === timeAberto);
+    if (!t) { toast("Esse time foi apagado."); return showTimes(); }
+    pintarEspera(t); tmVer(t);
+    const sig = `${t.total}|${t.ultima?.id}|${t.nome}|${t.membros.map(m => m.nome + m.cara + m.coordena)}`;
+    if (sig !== timeSig) { timeSig = sig; carregarTime(); }
+  } else contarTimes();
+}
+// O que o time está fazendo, numa linha.
+function tmResumo(t) {
+  const p = t.pedidos[0]; if (!p) return "";
+  if (p.partes.length) { const faltam = p.partes.filter(x => ["fila", "abrindo", "trabalhando", "ocupado", "pergunta"].includes(x.estado)).map(x => x.nome); return `Esperando ${faltam.join(" e ")} · ${p.prontas}/${p.total}`; }
+  return p.vez ? (p.juntando ? `${p.vez.nome} está juntando tudo` : `${p.vez.nome} ${TM_EST[p.vez.estado]?.[0] || "trabalhando"}`) : "";
+}
+const TM_EST = { fila: ["na fila", ""], ocupado: ["terminando outra coisa antes", ""], abrindo: ["abrindo", ""], trabalhando: ["trabalhando", "run"], pergunta: ["precisa de você", "wait"], pronta: ["pronto", "on"], parada: ["parado", ""], erro: ["não conseguiu", "wait"] };
+function pintarTimes() {
+  const el = document.getElementById("tmLista"); if (!el) return;
+  const cartao = t => `<button class="tmc" data-time="${t.id}">${pilha(t.membros, 34)}<span class="tmt"><span class="nm">${esc(t.nome)}${tmNovidade(t) ? '<i class="tmnova" aria-label="resposta nova"></i>' : ""}</span>
+    <span class="sub${t.pedidos.length ? " ativo" : ""}">${esc(tmResumo(t) || (t.ultima ? `${t.ultima.nome}: ${t.ultima.texto.replace(/[*#`]+/g, "").replace(/\s+/g, " ").slice(0, 90)}` : t.membros.map(m => m.nome).join(", ")))}</span></span></button>`;
+  const html = times.map(cartao).join("")
+    + (times.length ? "" : `<p class="pdesc">Junte dois ou mais agentes num canal e peça uma vez só. Um deles cuida do pedido, passa partes para os outros e traz um resultado único.</p>`);
+  if (el._h !== html) { el.innerHTML = html; el._h = html; }
+}
+function showTimes(from) {
+  timeAberto = null;
+  openPanel("times", from); cabecaPainel("Times"); panel.classList.add("chatting");
+  pBody.innerHTML = `<div class="pnl"><div id="tmLista" class="tml"></div>
+    <button class="primary" id="tmNovo">Novo time</button>
+    <div class="tml fim"><button class="tmc" id="tmTodos"><span class="tmt"><span class="nm">Todos</span><span class="sub">A conversa de todo mundo, com a Recepção distribuindo os pedidos</span></span></button></div></div>`;
+  tmLista.onclick = e => { const b = e.target.closest("[data-time]"); if (b) showTime(b.dataset.time); };
+  tmNovo.onclick = () => formTime(null);
+  tmTodos.onclick = () => showGrupo();
+  pintarTimes(); contarTimes(); focusTitle();
+}
+// ---- o canal ----
+const tmTexto = s => leve(s).replace(/^#{1,4}\s+(.+)$/gm, "<b>$1</b>").replace(/^(\s*)[-*]\s+/gm, "$1• ");
+function tmMensagem(m) {
+  if (m.tipo === "aviso") return `<div class="tma">${esc(m.texto)}</div>`;
+  const limite = m.tipo === "final" ? 4000 : m.tipo === "fala" ? 1800 : 240;
+  const longa = m.texto.length > limite + 80, aberta = tmExpandidas.has(m.id);
+  const corpo = tmTexto(longa && !aberta ? m.texto.slice(0, limite).trimEnd() + "…" : m.texto) + (longa ? `<button class="link" data-mais="${m.id}">${aberta ? "Mostrar menos" : "Mostrar tudo"}</button>` : "");
+  if (m.de === "voce") return `<div class="msg eu"><span class="gq">Você → ${esc(m.paraNome)}</span>${corpo}</div>`;
+  const rot = m.tipo === "passou" ? `<span class="rot">passou para ${esc(m.paraNome)}</span>` : m.tipo === "parte" ? `<span class="rot">respondeu para ${esc(m.paraNome)}</span>` : m.tipo === "final" ? `<span class="tag on">Resultado final</span>` : "";
+  return `<div class="tmm ${m.tipo}">${caraM(m, 30)}<div class="tmx"><div class="tmq"><b>${esc(m.nome)}</b>${rot}</div><div class="tmb">${corpo}</div></div></div>`;
+}
+function pintarTime(noFimJa) {
+  const el = document.getElementById("timeL"); if (!el || !timeDados) return;
+  const html = timeDados.mensagens.map(tmMensagem).join("") || `<div class="chat-vazio">${pilha(timeDados.membros, 48)}<br>Peça algo ao time. ${esc(timeDados.membros.find(m => m.coordena)?.nome || "")} cuida do pedido e chama os outros quando precisar.</div>`;
+  if (el._h === html) return;
+  const noFim = noFimJa || !el._h || el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+  el.innerHTML = html; el._h = html;
+  if (noFim) el.scrollTop = el.scrollHeight;
+}
+function pintarEspera(t) {
+  const el = document.getElementById("timeE"); if (!el) return;
+  const linhaP = (p, x, parte) => { const [r, cls] = TM_EST[x.estado] || ["", ""]; const vivo = ["fila", "abrindo", "trabalhando", "ocupado", "pergunta"].includes(x.estado);
+    return `<li>${caraM({ ...x, status: x.estado === "pergunta" ? "need" : "idle" }, 26)}<span class="tmt"><span class="nm">${esc(x.nome)}</span><span class="sub">${esc(p.juntando ? "Juntando tudo no resultado final" : x.resumo)}</span></span><span class="tag ${cls}">${r}</span>
+      ${x.estado === "pergunta" && x.address ? `<button class="primary" data-resp="${esc(x.address)}">Responder</button>` : ""}${vivo && parte ? `<button class="secondary" data-parar="${p.id}" data-parte="${x.id}" aria-label="Parar ${esc(x.nome)}">Parar</button>` : ""}</li>`; };
+  const html = t.pedidos.map(p => `<section class="espera"><div class="ecima"><b>${p.partes.length ? "Esperando as partes" : p.juntando ? "Quase pronto" : "Cuidando do pedido"}</b>
+      ${p.total ? `<span class="conta" aria-label="${p.prontas} de ${p.total} partes prontas">${p.prontas}/${p.total}</span>` : ""}<span class="sp"></span><button class="link" data-parar="${p.id}">Parar tudo</button></div>
+      <ul>${p.partes.length ? p.partes.map(x => linhaP(p, x, true)).join("") : p.vez ? linhaP(p, p.vez, false) : ""}</ul></section>`).join("");
+  if (el._h === html) return;
+  const chat = document.getElementById("timeL"), noFim = chat && chat.scrollHeight - chat.scrollTop - chat.clientHeight < 90;
+  el.innerHTML = html; el._h = html; el.hidden = !html;
+  if (noFim) chat.scrollTop = chat.scrollHeight;
+}
+const carregarTime = () => { const id = timeAberto; return api("time", { time: id }).then(({ dados }) => {
+  if (timeAberto !== id || panelMode !== "time") return;
+  timeDados = dados; pintarTime();
+  timeQ.innerHTML = dados.membros.map(m => `<button type="button" class="chipn" data-nome="${esc(m.nome)}" title="${m.aberto ? `Falar direto com ${esc(m.nome)}` : `${esc(m.nome)} está fechado: abre sozinho quando for preciso`}">${caraM(m, 18)}${esc(m.nome)}${m.coordena ? '<span class="coord">cuida</span>' : ""}</button>`).join("");
+}).catch(e => toast(e.message)); };
+function showTime(id, from) {
+  const t = times.find(x => x.id === id);
+  openPanel("time", from); cabecaPainel(t?.nome || "Time"); panel.classList.add("chatting");
+  backP.classList.add("fica"); backP.innerHTML = '<span aria-hidden="true">←</span> Times'; backP.onclick = () => showTimes();
+  timeAberto = id; timeDados = null; timeSig = "";
+  pBody.innerHTML = `<div class="detail comchat time"><div class="tmtopo"><div class="quem" id="timeQ" aria-label="Quem está no time"></div><button class="link" id="timeAj">Ajustes</button></div>
+    <div class="chat" id="timeL" role="log" aria-live="polite" aria-label="Conversa do time"><div class="chat-vazio">Carregando…</div></div>
+    <div id="timeE" hidden></div>
+    <form class="reply" id="timeF"><label class="sr-only" for="timeI">Pedido para o time</label><textarea id="timeI" rows="1" maxlength="4000" placeholder="Peça algo ao time"></textarea><button class="primary" type="submit">Enviar</button></form></div>`;
+  timeAj.onclick = () => formTime(id);
+  timeQ.onclick = e => { const b = e.target.closest("[data-nome]"); if (!b) return; const eu = timeDados.membros.map(m => m.nome).sort((a, b) => b.length - a.length).find(n => timeI.value.startsWith("@" + n)); timeI.value = `@${b.dataset.nome} ` + (eu ? timeI.value.slice(eu.length + 1) : timeI.value).trimStart(); timeI.focus(); };
+  timeL.onclick = e => { const b = e.target.closest("[data-mais]"); if (!b) return; const k = b.dataset.mais; tmExpandidas.has(k) ? tmExpandidas.delete(k) : tmExpandidas.add(k); pintarTime(); };
+  timeE.onclick = e => {
+    const r = e.target.closest("[data-resp]"); if (r) { const a = agents.find(x => x.address === r.dataset.resp); if (a) select(a); return; }
+    const b = e.target.closest("[data-parar]"); if (!b) return; b.disabled = true;
+    api("timeParar", { time: id, pedido: b.dataset.parar, parte: b.dataset.parte }).catch(err => { toast(err.message); b.disabled = false; });
+  };
+  const cresce = () => { timeI.style.height = "auto"; timeI.style.height = Math.min(140, timeI.scrollHeight + 2) + "px"; };
+  timeI.oninput = cresce;
+  timeI.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); timeF.requestSubmit(); } };
+  timeF.onsubmit = e => {
+    e.preventDefault(); const v = timeI.value.trim(); if (!v) return timeI.focus();
+    const btn = timeF.querySelector("button"); if (btn.disabled) return; btn.disabled = true;
+    api("timeEnviar", { time: id, texto: v }).then(() => { timeI.value = ""; cresce(); timeL.scrollTop = timeL.scrollHeight; return carregarTime(); }).catch(err => toast(err.message)).finally(() => { btn.disabled = false; });
+  };
+  if (t) { pintarEspera(t); tmVer(t); }
+  carregarTime().then(() => document.getElementById("timeL") && (timeL.scrollTop = timeL.scrollHeight));
+  timeI.focus();
+}
+// ---- criar e ajustar ----
+function formTime(id) {
+  openPanel("timeForm"); cabecaPainel(id ? "Ajustes do time" : "Novo time"); panel.classList.add("chatting");
+  const volta = () => id ? showTime(id) : showTimes();
+  backP.classList.add("fica"); backP.innerHTML = `<span aria-hidden="true">←</span> ${id ? "Voltar ao time" : "Times"}`; backP.onclick = volta;
+  pBody.innerHTML = `<div class="pnl"><p class="lab-note">Carregando…</p></div>`;
+  Promise.all([api("timeGente", {}), id ? api("time", { time: id }) : null]).then(([g, d]) => {
+    if (panelMode !== "timeForm") return;
+    const t = d?.dados, gente = g.dados.gente, dentro = new Set(t?.membros.map(m => m.chave));
+    for (const m of t?.membros || []) if (!gente.some(x => x.chave === m.chave)) gente.push({ ...m, pasta: "" });
+    gente.sort((a, b) => dentro.has(b.chave) - dentro.has(a.chave) || b.aberto - a.aberto || a.nome.localeCompare(b.nome));
+    let coord = t?.coordena || null;
+    if (gente.length < 2 && !t) {
+      pBody.innerHTML = `<div class="pnl"><p class="pdesc">Um time precisa de pelo menos dois agentes, e ${gente.length ? `por enquanto só existe ${esc(gente[0].nome)}` : "ainda não existe nenhum"}. Crie outro e volte aqui.</p><button class="primary" id="tmCria">Novo agente</button></div>`;
+      tmCria.onclick = () => noBees("novo-agente", "Abrindo Novo agente no Bees.", tmCria); return focusTitle();
+    }
+    pBody.innerHTML = `<form class="pnl" id="tmF"><label class="tmcampo">Nome<input id="tmN" type="text" maxlength="40" autocomplete="off" placeholder="Ex.: Site novo" value="${esc(t?.nome || "")}"></label>
+      <fieldset class="tmg"><legend>Quem entra</legend>${gente.map((m, i) => `<div class="tmi"><label><input type="checkbox" value="${i}"${dentro.has(m.chave) ? " checked" : ""}>${caraM(m, 34)}<span class="tmt"><span class="nm">${esc(m.nome)}</span><span class="sub">${esc([m.papel, m.pasta.split(/[\\/]/).filter(Boolean).pop(), m.aberto ? "" : "fechado"].filter(Boolean).join(" · "))}</span></span></label><button type="button" class="cuida" data-i="${i}" aria-pressed="false">Cuida dos pedidos</button></div>`).join("")}</fieldset>
+      <label class="tmcampo"><span>Combinados do time <span class="lab-note">opcional</span></span><textarea id="tmO" rows="3" maxlength="2000" placeholder="Ex.: site em português, tom leve, sempre testar no celular.">${esc(t?.instrucoes || "")}</textarea></label>
+      <div class="acoes"><button class="primary" type="submit">${t ? "Salvar" : "Criar time"}</button>${t ? `<span class="sp"></span><button type="button" class="secondary" data-risco="timeLimpar" data-conf="Confirmar limpar">Limpar conversa</button><button type="button" class="secondary danger" data-risco="timeApagar" data-conf="Confirmar apagar">Apagar time</button>` : ""}</div></form>`;
+    const marcados = () => [...tmF.querySelectorAll("input[type=checkbox]:checked")].map(c => gente[+c.value].chave);
+    const acertar = () => {
+      const m = marcados(); if (!m.includes(coord)) coord = m[0] || null;
+      tmF.querySelectorAll(".cuida").forEach(b => { const k = gente[+b.dataset.i].chave; b.hidden = !m.includes(k); b.setAttribute("aria-pressed", k === coord); b.textContent = k === coord ? "Cuida dos pedidos" : "Pôr para cuidar"; });
+    };
+    acertar(); tmF.onchange = acertar;
+    tmF.onclick = e => {
+      const c = e.target.closest(".cuida"); if (c) { coord = gente[+c.dataset.i].chave; return acertar(); }
+      const r = e.target.closest("[data-risco]"); if (!r) return;
+      if (r.textContent !== r.dataset.conf) { r.textContent = r.dataset.conf; return; }
+      api(r.dataset.risco, { time: id }).then(() => { if (r.dataset.risco === "timeApagar") { timeAberto = null; toast("Time apagado."); showTimes(); } else { toast("Conversa limpa."); showTime(id); } }).catch(err => toast(err.message));
+    };
+    tmF.onsubmit = e => {
+      e.preventDefault(); const btn = tmF.querySelector("[type=submit]"); btn.disabled = true;
+      api(t ? "timeMudar" : "timeCriar", { time: id || undefined, nome: tmN.value, membros: marcados(), coordena: coord, instrucoes: tmO.value })
+        .then(({ dados }) => showTime(dados.id)).catch(err => { toast(err.message); btn.disabled = false; });
+    };
+    t ? focusTitle() : tmN.focus();
+  }).catch(e => { pBody.innerHTML = `<div class="pnl"><p class="lab-note">${esc(e.message)}</p></div>`; });
+}
 // ---- Equipe: nome e setor de cada agente ----
 let setores = [];
 function equipeHTML(a) {
@@ -1688,7 +1894,7 @@ function ligarEquipe(a) {
     api("mudarSetor", { address: a.address, setor: setorS.value }).then(() => toast(`${a.name} foi para ${setorS.value}.`)).catch(e => toast(e.message));
   };
 }
-const PAINEIS = { grupo: showGrupo, recepcao: showRecepcao, plantao: showPlantao, maquinas: showMaquinas };
+const PAINEIS = { times: showTimes, recepcao: showRecepcao, plantao: showPlantao, maquinas: showMaquinas };
 document.querySelectorAll("[data-painel]").forEach(b => {
   b.hidden = !LIVE;
   b.onclick = () => (b.getAttribute("aria-pressed") === "true") ? closePanel() : PAINEIS[b.dataset.painel](b);
@@ -1748,7 +1954,7 @@ if (LIVE) {
     api("grupoEnviar", { texto: v }).then(({ dados }) => {
       vazioI.value = "";
       if (dados.guardado) return recepcaoPergunta(dados.address);
-      toast("Pedido entregue à Recepção. Acompanhe no Grupo."); showGrupo(document.querySelector("[data-painel=grupo]"));
+      toast("Pedido entregue à Recepção. Acompanhe em Times, Todos."); showGrupo(document.querySelector("[data-painel=times]"));
     })
       .catch(e => toast(e.message)).finally(() => { btn.disabled = false; });
   };
