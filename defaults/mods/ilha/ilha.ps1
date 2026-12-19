@@ -1,7 +1,9 @@
 # Added in the Bees fork of Herdr (2026-12): not part of upstream Herdr.
 # Ilha: a janelinha fixa no topo da tela (Windows, WPF, sem instalar nada).
 # Mostra um estado por vez, do mais urgente para o menos: pergunta, falhou,
-# trabalhando, ociosa. Clicar abre o painel, onde dá para responder ali mesmo.
+# trabalhando, ociosa. Tem três tamanhos: a cápsula (bichinho de um lado, sinal do outro),
+# o aviso, que cresce sozinho por uns segundos quando alguém chama ou termina, e o painel
+# aberto, onde dá para responder ali mesmo. É uma forma só, que vai de um ao outro com mola.
 #
 # Quem lê e responde os agentes é a ponte do Escritório (mods/escritorio/ponte.mjs,
 # só em 127.0.0.1 e com código). Se ela não estiver ligada, a ilha liga.
@@ -32,6 +34,21 @@ Add-Type -Namespace Bees -Name Nativo -MemberDefinition @'
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
 [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int s);
+'@
+# As molas: abrir passa um pouquinho do ponto e volta; fechar só assenta.
+Add-Type -ReferencedAssemblies PresentationCore, WindowsBase -TypeDefinition @'
+using System; using System.Windows; using System.Windows.Media.Animation;
+namespace Bees {
+  public abstract class Mola : EasingFunctionBase {
+    protected Mola() { EasingMode = EasingMode.EaseIn; }
+    protected double Em(double t, double z, double w) {
+      double d = w * Math.Sqrt(1 - z * z);
+      return 1 - Math.Exp(-z * w * t) * (Math.Cos(d * t) + z * w / d * Math.Sin(d * t));
+    }
+  }
+  public class MolaAbre : Mola { protected override double EaseInCore(double t) { return Em(t, 0.72, 9.8); } protected override Freezable CreateInstanceCore() { return new MolaAbre(); } }
+  public class MolaFecha : Mola { protected override double EaseInCore(double t) { return Em(t, 0.93, 8.5); } protected override Freezable CreateInstanceCore() { return new MolaFecha(); } }
+}
 '@
 
 $PONTE = Join-Path $Casa "escritorio-ponte.json"
@@ -104,81 +121,100 @@ $PEDIDO = {
 [xml]$x = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   Title="Ilha do Bees" WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" ShowInTaskbar="False"
-  ShowActivated="False" ResizeMode="NoResize" Width="460" Height="600" Top="0" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
-  FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" Foreground="#ECEEF3">
+  ShowActivated="False" ResizeMode="NoResize" Width="520" Height="660" Top="0" UseLayoutRounding="True"
+  FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" Foreground="#FFFFFF">
   <Window.Resources>
     <Style x:Key="Foco"><Setter Property="Control.Template"><Setter.Value><ControlTemplate>
-      <Rectangle Stroke="#F2B53A" StrokeThickness="2" RadiusX="9" RadiusY="9" Margin="-2"/></ControlTemplate></Setter.Value></Setter></Style>
+      <Rectangle Stroke="#F2B53A" StrokeThickness="2" RadiusX="15" RadiusY="15" Margin="-2"/></ControlTemplate></Setter.Value></Setter></Style>
     <Style TargetType="Button">
-      <Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="#ECEEF3"/><Setter Property="Background" Value="#1B1E27"/>
-      <Setter Property="BorderBrush" Value="#2A2E3A"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="11,8"/>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="#FFFFFF"/><Setter Property="Background" Value="#1C1C1E"/>
+      <Setter Property="Padding" Value="14,10"/>
       <Setter Property="Focusable" Value="{Binding IsActive, RelativeSource={RelativeSource AncestorType=Window}}"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="FocusVisualStyle" Value="{StaticResource Foco}"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-        <Border x:Name="b" CornerRadius="9" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+        <Border x:Name="b" CornerRadius="14" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
           <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/></Border>
         <ControlTemplate.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#5C6379"/><Setter TargetName="b" Property="Background" Value="#262A36"/></Trigger>
-          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#2C2C2E"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="#3A3A3C"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
         </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style x:Key="Liso" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Foreground" Value="#A3A9B8"/><Setter Property="Padding" Value="9,6"/>
+      <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#A1A1A8"/><Setter Property="Padding" Value="10,7"/>
     </Style>
     <Style x:Key="Cheio" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="Foreground" Value="#1C1405"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="#000000"/><Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-        <Border x:Name="b" CornerRadius="9" Background="#F2B53A" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#FFC85C"/></Trigger>
-          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+        <Border x:Name="b" CornerRadius="15" Background="#FFFFFF" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#E5E5EA"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="#C7C7CC"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style x:Key="Topo" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
         <Border Background="Transparent"><ContentPresenter VerticalAlignment="Center"/></Border></ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style TargetType="ScrollBar">
-      <Setter Property="Width" Value="6"/><Setter Property="MinWidth" Value="6"/>
+      <Setter Property="Width" Value="5"/><Setter Property="MinWidth" Value="5"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
         <Track x:Name="PART_Track" IsDirectionReversed="True"><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb">
-          <Border CornerRadius="3" Background="#5C6379"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></ControlTemplate></Setter.Value></Setter>
+          <Border CornerRadius="2.5" Background="#636366"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></ControlTemplate></Setter.Value></Setter>
     </Style>
   </Window.Resources>
-  <Canvas>
-    <Border x:Name="Caixa" Canvas.Top="6" Background="#0B0C10" BorderBrush="#2A2E3A" BorderThickness="1" CornerRadius="17" ClipToBounds="True">
-      <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="34"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <Button x:Name="Topo" Style="{StaticResource Topo}">
-          <DockPanel Margin="9,0,13,0" LastChildFill="True">
-            <Grid x:Name="Favo" Width="20" Height="20" DockPanel.Dock="Left">
-              <Polygon x:Name="Hex" Points="10,0.5 18.5,5.25 18.5,14.75 10,19.5 1.5,14.75 1.5,5.25" StrokeThickness="1.5" StrokeLineJoin="Round"/>
-              <TextBlock x:Name="Sinal" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" FontWeight="Bold" Margin="0,-1,0,0"/>
-            </Grid>
-            <TextBlock x:Name="Lado" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="12" Foreground="#A3A9B8" Margin="10,0,0,0"/>
-            <TextBlock x:Name="Frase" VerticalAlignment="Center" Margin="9,0,0,1" TextTrimming="CharacterEllipsis"/>
-          </DockPanel>
-        </Button>
-        <ScrollViewer x:Name="Rolo" Grid.Row="1" VerticalScrollBarVisibility="Hidden" Visibility="Collapsed" Focusable="False">
-          <StackPanel x:Name="Corpo" Margin="12,4,12,10"/>
-        </ScrollViewer>
-      </Grid>
-    </Border>
+  <Canvas x:Name="Caixa">
+    <Path x:Name="Fundo" Fill="#000000" Stroke="#24FFFFFF" StrokeThickness="1"/>
+    <Canvas x:Name="Dentro" Width="520" Height="660">
+      <Button x:Name="Topo" Canvas.Top="8" Height="36" Style="{StaticResource Topo}">
+        <DockPanel LastChildFill="True">
+          <Viewbox x:Name="Quem" DockPanel.Dock="Left" Height="24" Margin="7,0,0,0" VerticalAlignment="Center"/>
+          <StackPanel x:Name="Lado" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,12,0"/>
+          <StackPanel x:Name="Dizeres" VerticalAlignment="Center" Margin="10,0,0,1">
+            <TextBlock x:Name="Frase" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
+            <TextBlock x:Name="Sub" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" MaxHeight="36" LineHeight="17" LineStackingStrategy="BlockLineHeight" Foreground="#A1A1A8" FontSize="13" Margin="0,1,0,0"/>
+          </StackPanel>
+        </DockPanel>
+      </Button>
+      <ScrollViewer x:Name="Rolo" Canvas.Top="86" Canvas.Left="44" Width="432" MaxHeight="500" VerticalScrollBarVisibility="Hidden" Visibility="Hidden" IsEnabled="False" Focusable="False">
+        <StackPanel x:Name="Corpo" Margin="16,2,16,12"/>
+      </ScrollViewer>
+    </Canvas>
   </Canvas>
 </Window>
 '@
 $J = [Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $x))
 $ui = @{}
-foreach ($n in "Caixa", "Topo", "Hex", "Sinal", "Lado", "Frase", "Rolo", "Corpo") { $ui[$n] = $J.FindName($n) }
+foreach ($n in "Caixa", "Fundo", "Dentro", "Topo", "Quem", "Lado", "Dizeres", "Frase", "Sub", "Rolo", "Corpo") { $ui[$n] = $J.FindName($n) }
+# Uma forma só: pinta o fundo e recorta o que está dentro. Só ela (e o topo) se mexe.
+$FORMA = New-Object Windows.Media.RectangleGeometry (New-Object Windows.Rect 204, 8, 112, 36), 18, 18
+$ui.Fundo.Data = $FORMA; $ui.Dentro.Clip = $FORMA
 
 $S = @{
   agentes = @(); versao = -1; aberta = $false; escolhido = $null; desenho = ""; capsula = ""; aviso = $null; avisoAte = [DateTime]::MinValue
-  enviando = 0; seq = 0; dispensados = @{}; liberaEm = [DateTime]::MinValue; larg = 0.0; alt = 0.0; ajustes = $null; ajustesEm = [DateTime]::MinValue
+  enviando = 0; seq = 0; dispensados = @{}; liberaEm = [DateTime]::MinValue; medida = ""; larg = 0.0; alt = 0.0; ajustes = $null; ajustesEm = [DateTime]::MinValue
   hwnd = [IntPtr]::Zero; arrasto = $null; arrastou = $false; botao = $false; campo = $null; chaveCampo = ""; rascunhos = @{}; oculta = $false; sujo = $true; desenhadaEm = [DateTime]::MinValue; sobre = $false
+  antes = $null; alerta = $null; modo = "capsula"; brilho = ""; mover = $null; encolheEm = [DateTime]::MinValue
 }
-$LARGURA = 432.0
-$COR = @{ pergunta = "#FF6B4A"; falhou = "#E5484D"; trabalhando = "#9BC26B"; ociosa = "#7B8194" }
+# A janela transparente é redesenhada inteira a cada quadro: fechada, ela fica baixinha e gasta bem menos.
+$LARGURA = 432.0; $CIMA = 8.0; $ALTA = 660.0; $BAIXA = 116.0
+$CINZA = "#A1A1A8"
+$COR = @{ pergunta = "#FF9F0A"; falhou = "#FF453A"; trabalhando = "#30D158"; terminou = "#30D158"; ociosa = "#8E8E93" }
 $pinceis = @{}
 function Pincel($c) { if (-not $pinceis[$c]) { $b = New-Object Windows.Media.SolidColorBrush ([Windows.Media.ColorConverter]::ConvertFromString($c)); $b.Freeze(); $pinceis[$c] = $b }; $pinceis[$c] }
 function Anima { [Windows.SystemParameters]::ClientAreaAnimation }
+# Leva uma propriedade até o valor: "abre" e "fecha" são as molas; um número é um fade de tantos ms.
+$MOLAS = @{ abre = (New-Object Bees.MolaAbre); fecha = (New-Object Bees.MolaFecha) }
+function Levar($o, $prop, $valor, $jeito, $de = $null, $espera = 0) {
+  if (-not (Anima) -or -not $jeito) { $o.BeginAnimation($prop, $null); $o.SetValue($prop, $valor); return }
+  $ms = switch ("$jeito") { "abre" { 620 } "fecha" { 480 } default { [int]$jeito } }
+  $tempo = New-Object Windows.Duration ([TimeSpan]::FromMilliseconds($ms))
+  $k = if ($valor -is [Windows.Rect]) { New-Object Windows.Media.Animation.RectAnimation $valor, $tempo } else { New-Object Windows.Media.Animation.DoubleAnimation ([double]$valor), $tempo }
+  if ($null -ne $de) { $k.From = $de }
+  if ($espera) { $k.BeginTime = [TimeSpan]::FromMilliseconds($espera) }
+  $k.EasingFunction = if ($MOLAS["$jeito"]) { $MOLAS["$jeito"] } else { New-Object Windows.Media.Animation.QuadraticEase }
+  $o.BeginAnimation($prop, $k)
+}
 
 # ---------------- estado ----------------
 function Estado-De($a) {
@@ -207,7 +243,7 @@ function Pedir($nome, $dados, $aviso) {
 }
 
 # ---------------- desenho ----------------
-function Texto($t, $cor = "#ECEEF3", $tam = 13, $margem = "0") {
+function Texto($t, $cor = "#FFFFFF", $tam = 13, $margem = "0") {
   $b = New-Object Windows.Controls.TextBlock
   $b.Text = [string]$t; $b.Foreground = Pincel $cor; $b.FontSize = $tam; $b.TextWrapping = "Wrap"; $b.Margin = $margem
   $b
@@ -220,57 +256,124 @@ function Botao($conteudo, $estilo, $nome, $aoClicar, $tag) {
   $b.Add_Click($aoClicar)
   $b
 }
-function Ponto($estado) {
-  $h = New-Object Windows.Shapes.Polygon
-  $h.Points = [Windows.Media.PointCollection]::Parse("5,0 9.5,2.5 9.5,7.5 5,10 0.5,7.5 0.5,2.5")
-  $h.Fill = if ($estado -eq "ociosa") { Pincel "#0B0C10" } else { Pincel $COR[$estado] }
-  $h.Stroke = Pincel $COR[$estado]; $h.StrokeThickness = 1.2; $h.VerticalAlignment = "Center"; $h.Margin = "0,1,9,0"
-  $h
+# O sinal de cada estado: bolinha com ?, ! ou ✓; trabalhando são quatro barrinhas que se mexem.
+function Sinal($e, $tam = 18, $texto = "") {
+  $p = New-Object Windows.Controls.StackPanel; $p.Orientation = "Horizontal"; $p.VerticalAlignment = "Center"
+  if ($e -eq "trabalhando") {
+    if ($texto) { $t = Texto $texto $COR[$e] 12 "0,0,7,0"; $t.FontWeight = "SemiBold"; $t.TextWrapping = "NoWrap"; $t.VerticalAlignment = "Center"; [void]$p.Children.Add($t) }
+    $i = 0
+    foreach ($alto in 0.55, 1.0, 0.75, 0.45) {
+      $b = New-Object Windows.Shapes.Rectangle; $b.Width = 2.5; $b.Height = $tam * 0.78; $b.RadiusX = 1.25; $b.RadiusY = 1.25; $b.Fill = Pincel $COR[$e]
+      $b.Margin = "0,0,2,0"; $b.VerticalAlignment = "Center"; $b.RenderTransformOrigin = "0.5,0.5"; $b.RenderTransform = New-Object Windows.Media.ScaleTransform 1, $alto
+      if (Anima) {
+        $k = New-Object Windows.Media.Animation.DoubleAnimation 0.28, $alto, (New-Object Windows.Duration ([TimeSpan]::FromMilliseconds(430 + 90 * $i)))
+        $k.AutoReverse = $true; $k.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever; $k.EasingFunction = New-Object Windows.Media.Animation.SineEase
+        [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($k, 15)  # 15 quadros bastam e quase não gastam
+        $b.RenderTransform.BeginAnimation([Windows.Media.ScaleTransform]::ScaleYProperty, $k)
+      }
+      [void]$p.Children.Add($b); $i++
+    }
+  } elseif ($e -in "pergunta", "falhou", "terminou") {
+    $g = New-Object Windows.Controls.Grid; $g.Width = $tam; $g.Height = $tam
+    $c = New-Object Windows.Shapes.Ellipse; $c.Fill = Pincel $COR[$e]; [void]$g.Children.Add($c)
+    if ($e -eq "terminou") {
+      $m = New-Object Windows.Shapes.Path; $m.Data = [Windows.Media.Geometry]::Parse("M0,3.6 L2.9,6.5 L8.2,0.6"); $m.Stroke = Pincel "#000000"; $m.StrokeThickness = 1.9
+      $m.StrokeStartLineCap = "Round"; $m.StrokeEndLineCap = "Round"; $m.StrokeLineJoin = "Round"; $m.Stretch = "Uniform"; $m.Width = $tam * 0.5; $m.HorizontalAlignment = "Center"; $m.VerticalAlignment = "Center"
+    } else {
+      $m = Texto $(if ($texto) { $texto } elseif ($e -eq "falhou") { "!" } else { "?" }) "#000000" ($tam * 0.68) "0,-1,0,0"; $m.FontWeight = "Bold"; $m.HorizontalAlignment = "Center"; $m.VerticalAlignment = "Center"
+    }
+    [void]$g.Children.Add($m); [void]$p.Children.Add($g)
+  }
+  $p
+}
+# O bichinho do agente (mod novo-agente): corpo e rosto, um por cima do outro. Sem imagem, a inicial do nome.
+$imagens = @{}
+function Imagem($arq) {
+  if (-not $imagens.ContainsKey($arq)) {
+    $b = $null
+    try {
+      $b = New-Object Windows.Media.Imaging.BitmapImage; $b.BeginInit(); $b.CacheOption = "OnLoad"; $b.DecodePixelWidth = 128
+      $b.UriSource = New-Object Uri (Join-Path $Casa "mods\novo-agente\caras\$arq.png"); $b.EndInit(); $b.Freeze()
+    } catch { $b = $null }
+    $imagens[$arq] = $b
+  }
+  $imagens[$arq]
+}
+function Cara($a, $tam) {
+  $g = New-Object Windows.Controls.Grid; $g.Width = $tam; $g.Height = $tam; $g.VerticalAlignment = "Center"
+  if ([string]$a.cara -match '^([a-z]+)-([a-z]+)-([a-z]+)$') {
+    $f, $c, $o = $Matches[1], $Matches[2], $Matches[3]
+    $rosto = switch (Estado-De $a) { "pergunta" { "pergunta" } "falhou" { "falhou" } default { "livre" } }
+    foreach ($arq in "corpo-$f-$c", "rosto-$f-$o-$rosto") {
+      $b = Imagem $arq; if (-not $b) { continue }
+      $i = New-Object Windows.Controls.Image; $i.Source = $b; [Windows.Media.RenderOptions]::SetBitmapScalingMode($i, "HighQuality"); [void]$g.Children.Add($i)
+    }
+  }
+  if (-not $g.Children.Count) {
+    $c = New-Object Windows.Shapes.Ellipse; $c.Fill = Pincel "#3A3A3C"; [void]$g.Children.Add($c)
+    $l = Texto ([string]$a.nome).Substring(0, [Math]::Min(1, ([string]$a.nome).Length)) "#FFFFFF" ($tam * 0.5) "0"; $l.FontWeight = "SemiBold"; $l.HorizontalAlignment = "Center"; $l.VerticalAlignment = "Center"; [void]$g.Children.Add($l)
+  }
+  $g
+}
+# Até três bichinhos, um atrás do outro. Sem ninguém, o favo do Bees.
+function Turma($lista) {
+  $p = New-Object Windows.Controls.StackPanel; $p.Orientation = "Horizontal"
+  $n = 0
+  foreach ($a in @($lista | Where-Object { $_ } | Select-Object -First 3)) { $k = Cara $a 64; if ($n) { $k.Margin = "-14,0,0,0" }; [void]$p.Children.Add($k); $n++ }
+  if (-not $n) {
+    $h = New-Object Windows.Shapes.Polygon; $h.Points = [Windows.Media.PointCollection]::Parse("32,10 51,21 51,43 32,54 13,43 13,21"); $h.Width = 64; $h.Height = 64
+    $h.Stroke = Pincel "#F2B53A"; $h.StrokeThickness = 5; $h.StrokeLineJoin = "Round"; [void]$p.Children.Add($h)
+  }
+  $p
 }
 $ROTULO = @{ pergunta = "precisa de você"; falhou = "parou com erro"; trabalhando = "trabalhando"; ociosa = "livre" }
 
 function Linha-Agente($a) {
   $e = Estado-De $a
   $d = New-Object Windows.Controls.DockPanel
-  $p = Ponto $e; [Windows.Controls.DockPanel]::SetDock($p, "Left"); [void]$d.Children.Add($p)
-  $q = if ($e -eq "trabalhando") { $t = Ha-Quanto $a; if ($t -and $t -ne "agora") { "trabalhando há $t" } else { "trabalhando" } } else { $ROTULO[$e] }
-  $r = Texto $q $(if ($e -in "pergunta", "falhou") { "#FFB09E" } else { "#A3A9B8" }) 12 "10,0,0,0"; $r.TextWrapping = "NoWrap"
-  [Windows.Controls.DockPanel]::SetDock($r, "Right"); [void]$d.Children.Add($r)
-  $n = Texto "" "#ECEEF3" 13; $n.TextWrapping = "NoWrap"; $n.TextTrimming = "CharacterEllipsis"
-  $forte = New-Object Windows.Documents.Run ([string]$a.nome); $forte.FontWeight = "SemiBold"; [void]$n.Inlines.Add($forte)
-  $l = Lugar $a; if ($l) { $w = New-Object Windows.Documents.Run ("  " + $l); $w.Foreground = Pincel "#A3A9B8"; [void]$n.Inlines.Add($w) }
-  [void]$d.Children.Add($n)
+  $k = Cara $a 32; $k.Margin = "0,0,11,0"; [Windows.Controls.DockPanel]::SetDock($k, "Left"); [void]$d.Children.Add($k)
+  $h = if ($e -eq "trabalhando") { $x = Ha-Quanto $a; if ($x -ne "agora") { $x } }
+  $q = if ($h) { "trabalhando há $h" } else { $ROTULO[$e] }
+  $r = if ($e -eq "ociosa") { Texto "livre" $CINZA 12 } else { Sinal $e 20 $h }
+  $r.VerticalAlignment = "Center"; $r.Margin = "10,0,2,0"; [Windows.Controls.DockPanel]::SetDock($r, "Right"); [void]$d.Children.Add($r)
+  $w = New-Object Windows.Controls.StackPanel; $w.VerticalAlignment = "Center"
+  $n = Texto $a.nome "#FFFFFF" 14; $n.FontWeight = "SemiBold"; $n.TextWrapping = "NoWrap"; $n.TextTrimming = "CharacterEllipsis"; [void]$w.Children.Add($n)
+  $l = (@((Limpo $a.papel), (Lugar $a)) | Where-Object { $_ }) -join " · "
+  if ($l) { $m = Texto $l $CINZA 12; $m.TextWrapping = "NoWrap"; $m.TextTrimming = "CharacterEllipsis"; [void]$w.Children.Add($m) }
+  [void]$d.Children.Add($w)
   $b = Botao $d "Liso" "$($a.nome), $q" { param($o, $ev) Escolher $o.Tag } $a.address
-  $b.HorizontalContentAlignment = "Stretch"; $b.Margin = "-4,0"
+  $b.HorizontalContentAlignment = "Stretch"; $b.Padding = "8,6"; $b.Margin = "-8,0"
   $b
 }
 
 function Campo($a, $acao, $dica) {
-  $g = New-Object Windows.Controls.DockPanel; $g.Margin = "0,6,0,0"
-  $env = Botao "Enviar" "Cheio" "Enviar para $($a.nome)" { param($o, $ev) Enviar-Texto } $null
-  $env.Padding = "14,0"; $env.Margin = "8,0,0,0"; $env.Height = 36; [Windows.Controls.DockPanel]::SetDock($env, "Right")
+  $borda = New-Object Windows.Controls.Border
+  $borda.CornerRadius = 20; $borda.BorderThickness = 1.5; $borda.BorderBrush = Pincel "#1C1C1E"; $borda.Background = Pincel "#1C1C1E"; $borda.Height = 40; $borda.Margin = "0,4,0,0"
+  $g = New-Object Windows.Controls.DockPanel
+  $seta = New-Object Windows.Shapes.Path; $seta.Data = [Windows.Media.Geometry]::Parse("M6,12 L6,1 M1,6 L6,1 L11,6"); $seta.Stroke = Pincel "#000000"; $seta.StrokeThickness = 2
+  $seta.StrokeStartLineCap = "Round"; $seta.StrokeEndLineCap = "Round"; $seta.StrokeLineJoin = "Round"
+  $env = Botao $seta "Cheio" "Enviar para $($a.nome)" { param($o, $ev) Enviar-Texto } $null
+  $env.Padding = "0"; $env.Width = 30; $env.Height = 30; $env.Margin = "4,0,3.5,0"; $env.ToolTip = "Enviar"; [Windows.Controls.DockPanel]::SetDock($env, "Right")
   $env.IsEnabled = -not $S.enviando
   [void]$g.Children.Add($env)
-  $borda = New-Object Windows.Controls.Border
-  $borda.CornerRadius = 9; $borda.BorderThickness = 1; $borda.BorderBrush = Pincel "#5C6379"; $borda.Background = Pincel "#14161D"; $borda.Height = 36
   $grade = New-Object Windows.Controls.Grid
-  $fantasma = Texto $dica "#A3A9B8" 13 "12,0,8,0"; $fantasma.VerticalAlignment = "Center"; $fantasma.TextWrapping = "NoWrap"; $fantasma.TextTrimming = "CharacterEllipsis"; $fantasma.IsHitTestVisible = $false
+  $fantasma = Texto $dica $CINZA 13.5 "15,0,8,1"; $fantasma.VerticalAlignment = "Center"; $fantasma.TextWrapping = "NoWrap"; $fantasma.TextTrimming = "CharacterEllipsis"; $fantasma.IsHitTestVisible = $false
   $t = New-Object Windows.Controls.TextBox
-  $t.Background = [Windows.Media.Brushes]::Transparent; $t.Foreground = Pincel "#ECEEF3"; $t.CaretBrush = Pincel "#F2B53A"; $t.BorderThickness = 0
-  $t.VerticalContentAlignment = "Center"; $t.Padding = "9,0"; $t.MaxLength = $(if ($acao -eq "livre") { 1000 } else { 2000 }); $t.FocusVisualStyle = $null
+  $t.Background = [Windows.Media.Brushes]::Transparent; $t.Foreground = Pincel "#FFFFFF"; $t.FontSize = 13.5; $t.CaretBrush = Pincel "#F2B53A"; $t.BorderThickness = 0
+  $t.VerticalContentAlignment = "Center"; $t.Padding = "12,0,0,1"; $t.MaxLength = $(if ($acao -eq "livre") { 1000 } else { 2000 }); $t.FocusVisualStyle = $null
   [Windows.Automation.AutomationProperties]::SetName($t, $dica)
   $chave = "$($a.address)|$acao|$($a.pergunta.texto)"
   $t.Tag = @{ address = $a.address; acao = $acao; nome = $a.nome; chave = $chave; fantasma = $fantasma; borda = $borda }
   $t.Add_TextChanged({ param($o, $ev) $S.rascunhos[$o.Tag.chave] = $o.Text; $o.Tag.fantasma.Visibility = $(if ($o.Text) { "Hidden" } else { "Visible" }) })
   $t.Add_PreviewMouseLeftButtonDown({ param($o, $ev) Pegar-Teclado; [void]$o.Focus() })
-  $t.Add_GotKeyboardFocus({ param($o, $ev) $o.Tag.borda.BorderBrush = Pincel "#F2B53A" })
-  $t.Add_LostKeyboardFocus({ param($o, $ev) $o.Tag.borda.BorderBrush = Pincel "#5C6379" })
+  $t.Add_GotKeyboardFocus({ param($o, $ev) $o.Tag.borda.BorderBrush = Pincel "#8E8E93" })
+  $t.Add_LostKeyboardFocus({ param($o, $ev) $o.Tag.borda.BorderBrush = Pincel "#1C1C1E" })
   $t.Add_KeyDown({ param($o, $ev) if ($ev.Key -eq "Return") { $ev.Handled = $true; Enviar-Texto } })
   if ($S.rascunhos[$chave]) { $t.Text = $S.rascunhos[$chave]; $t.CaretIndex = $t.Text.Length }
   [void]$grade.Children.Add($fantasma); [void]$grade.Children.Add($t)
-  $borda.Child = $grade; [void]$g.Children.Add($borda)
+  [void]$g.Children.Add($grade); $borda.Child = $g
   $S.campo = $t
-  $g
+  $borda
 }
 
 function Enviar-Texto {
@@ -285,46 +388,42 @@ function Enviar-Texto {
 function Detalhe($a) {
   $c = New-Object Windows.Controls.StackPanel
   $e = Estado-De $a
-  $cab = Texto "" "#ECEEF3" 14 "0,0,0,6"
-  $r = New-Object Windows.Documents.Run ([string]$a.nome); $r.FontWeight = "SemiBold"; [void]$cab.Inlines.Add($r)
-  $l = Lugar $a
-  $r = New-Object Windows.Documents.Run ("  " + $(if ($l) { "$l, " } else { "" }) + $ROTULO[$e]); $r.Foreground = Pincel $(if ($e -in "pergunta", "falhou") { "#FFB09E" } else { "#A3A9B8" }); $r.FontSize = 12
-  [void]$cab.Inlines.Add($r)
-  [void]$c.Children.Add($cab)
   $mostrar = $null
   if ($e -eq "pergunta") {
     $q = $a.pergunta; $tx = ([string]$q.texto).Trim()
-    $tb = Texto $(if ($tx) { $tx } else { "Está esperando você no terminal." }) "#ECEEF3" 14 "0,0,0,8"; $tb.LineHeight = 20
+    $tb = Texto $(if ($tx) { $tx } else { "Está esperando você no terminal." }) "#FFFFFF" 15 "2,0,2,12"; $tb.LineHeight = 21
     [void]$c.Children.Add($tb)
     $ops = @($q.opcoes | Where-Object { $_ })
+    # Duas respostas curtas ficam lado a lado; o resto, uma embaixo da outra.
+    $par = $ops.Count -eq 2 -and -not @($ops | Where-Object { ($_.desc -and (Limpo $_.desc) -ne (Limpo $_.texto)) -or (Limpo $_.texto).Length -gt 22 }).Count
+    $onde = if ($par) { New-Object Windows.Controls.Primitives.UniformGrid } else { New-Object Windows.Controls.StackPanel }
+    if ($par) { $onde.Columns = 2; $onde.Rows = 1 }
+    $i = 0
     foreach ($o in $ops) {
-      $g = New-Object Windows.Controls.DockPanel
-      $n = Texto $o.n "#F2B53A" 13 "0,0,10,0"; $n.FontWeight = "Bold"; [Windows.Controls.DockPanel]::SetDock($n, "Left"); [void]$g.Children.Add($n)
       $p = New-Object Windows.Controls.StackPanel
-      [void]$p.Children.Add((Texto (Limpo $o.texto) "#ECEEF3" 13))
-      if ($o.desc -and (Limpo $o.desc) -ne (Limpo $o.texto)) { [void]$p.Children.Add((Texto (Limpo $o.desc) "#A3A9B8" 12 "0,1,0,0")) }
-      [void]$g.Children.Add($p)
-      $b = Botao $g $null "$($o.n). $(Limpo $o.texto)" {
+      $n = Texto (Limpo $o.texto) "#FFFFFF" 14; $n.FontWeight = "SemiBold"; if ($par) { $n.TextAlignment = "Center" }; [void]$p.Children.Add($n)
+      if ($o.desc -and (Limpo $o.desc) -ne (Limpo $o.texto)) { [void]$p.Children.Add((Texto (Limpo $o.desc) $CINZA 12.5 "0,1,0,0")) }
+      $b = Botao $p $null "$($o.n). $(Limpo $o.texto)" {
         param($o, $ev)
         # A pergunta acabou de aparecer ou mudar: ignora o clique que era para a tela anterior.
         if ($S.enviando -or [DateTime]::Now -lt $S.liberaEm) { return }
         Pedir "opcao" @{ address = $o.Tag.address; n = $o.Tag.n } "Resposta enviada para $($o.Tag.nome)."
       } @{ address = $a.address; n = [string]$o.n; nome = $a.nome }
-      $b.HorizontalContentAlignment = "Stretch"; $b.Margin = "0,0,0,6"; $b.IsEnabled = -not $S.enviando
-      [void]$c.Children.Add($b)
+      $b.HorizontalContentAlignment = "Stretch"; $b.Margin = $(if ($par) { if ($i) { "4,0,0,6" } else { "0,0,4,6" } } else { "0,0,0,6" }); $b.IsEnabled = -not $S.enviando
+      [void]$onde.Children.Add($b); $i++
     }
+    [void]$c.Children.Add($onde)
     if ($q.livre) { [void]$c.Children.Add((Campo $a "livre" "Ou escreva outra resposta")) }
-    elseif (-not $ops.Count) { [void]$c.Children.Add((Texto "Essa pergunta precisa ser respondida no terminal." "#A3A9B8" 12 "0,0,0,4")); $mostrar = "Cheio" }
+    elseif (-not $ops.Count) { [void]$c.Children.Add((Texto "Essa pergunta precisa ser respondida no terminal." $CINZA 13 "2,0,2,8")); $mostrar = "Cheio" }
   } elseif ($e -eq "falhou") {
-    [void]$c.Children.Add((Texto "O motivo está no terminal. Se preferir, escreva o que fazer." "#ECEEF3" 13 "0,0,0,2"))
+    [void]$c.Children.Add((Texto "O motivo está no terminal. Se preferir, escreva o que fazer." "#FFFFFF" 14 "2,0,2,6"))
     [void]$c.Children.Add((Campo $a "texto" "Mensagem para $($a.nome)"))
   } elseif ($e -eq "ociosa") {
     [void]$c.Children.Add((Campo $a "texto" "Mensagem para $($a.nome)"))
   } else {
-    [void]$c.Children.Add((Texto "Dá para escrever aqui quando terminar." "#A3A9B8" 12 "0,0,0,2"))
+    [void]$c.Children.Add((Texto "Dá para escrever aqui quando terminar." $CINZA 13 "2,0,2,2"))
   }
-  $f = New-Object Windows.Controls.StackPanel; $f.Orientation = "Horizontal"; $f.Margin = "-9,6,0,0"
-  if ($mostrar) { $f.Margin = "0,6,0,0" }
+  $f = New-Object Windows.Controls.StackPanel; $f.Orientation = "Horizontal"; $f.Margin = $(if ($mostrar) { "0,2,0,0" } else { "-6,5,0,0" })
   [void]$f.Children.Add((Botao "Mostrar no app" $(if ($mostrar) { $mostrar } else { "Liso" }) "Mostrar $($a.nome) no app" { param($o, $ev) Pedir "abrir" @{ address = $o.Tag } "Aberto no Bees." } $a.address))
   if ($e -eq "falhou") {
     [void]$f.Children.Add((Botao "Dispensar aviso" "Liso" "Dispensar o aviso de $($a.nome)" { param($o, $ev) $S.dispensados[$o.Tag.address] = "$($o.Tag.desde)"; $S.escolhido = $null; $S.desenho = ""; Atualizar } $a))
@@ -332,43 +431,64 @@ function Detalhe($a) {
   [void]$c.Children.Add($f)
   $c
 }
-function Risco { $l = New-Object Windows.Controls.Border; $l.Height = 1; $l.Background = Pincel "#2A2E3A"; $l.Margin = "0,8,0,6"; $l }
+function Risco { $l = New-Object Windows.Controls.Border; $l.Height = 1; $l.Background = Pincel "#1FFFFFFF"; $l.Margin = "2,7,2,5"; $l }
+
+# De quem o painel fala: quem você escolheu, quem chama, ou o único que existe.
+function Selecionado {
+  $um = $S.agentes | Where-Object { $_.address -eq $S.escolhido } | Select-Object -First 1
+  if (-not $um) { $um = @(@(Com-Estado "pergunta") + @(Com-Estado "falhou") | Where-Object { $_ }) | Select-Object -First 1 }
+  if (-not $um -and $S.agentes.Count -eq 1) { $um = $S.agentes[0] }
+  $um
+}
 
 function Desenhar-Painel {
   $ordem = @(@(Com-Estado "pergunta") + @(Com-Estado "falhou") + @(Com-Estado "trabalhando") + @(Com-Estado "ociosa") | Where-Object { $_ })
-  $sel = $ordem | Where-Object { $_.address -eq $S.escolhido } | Select-Object -First 1
-  if (-not $sel) { $sel = $ordem | Where-Object { (Estado-De $_) -in "pergunta", "falhou" } | Select-Object -First 1 }
+  $sel = Selecionado
   $aviso = if ([DateTime]::Now -lt $S.avisoAte) { $S.aviso } else { $null }
   # Só redesenha quando algo que aparece mudou (senão o que você está digitando piscaria).
   $chave = "$($sel.address)|$($S.enviando)|$($aviso.texto)|$($Rede.ligada)|$($Rede.erro)|" +
-    (($ordem | ForEach-Object { "$($_.address),$($_.nome),$(Lugar $_),$(Estado-De $_),$(if ((Estado-De $_) -eq 'trabalhando') { Ha-Quanto $_ })" }) -join ";") + "|" + $(if ($sel.pergunta) { ConvertTo-Json $sel.pergunta -Compress -Depth 5 })
+    (($ordem | ForEach-Object { "$($_.address),$($_.nome),$($_.cara),$($_.papel),$(Lugar $_),$(Estado-De $_),$(if ((Estado-De $_) -eq 'trabalhando') { Ha-Quanto $_ })" }) -join ";") + "|" + $(if ($sel.pergunta) { ConvertTo-Json $sel.pergunta -Compress -Depth 5 })
   if ($chave -eq $S.desenho) { return }
   $S.desenho = $chave
   $perg = "$($sel.address)|$(if ($sel.pergunta) { ConvertTo-Json $sel.pergunta -Compress -Depth 5 })"
-  if ($perg -ne $S.pergunta) { $S.pergunta = $perg; $S.liberaEm = [DateTime]::Now.AddMilliseconds(450); $ui.Rolo.ScrollToTop() }
+  if ($perg -ne $S.pergunta) { $S.pergunta = $perg; $S.liberaEm = [DateTime]::Now.AddMilliseconds(450); $ui.Rolo.ScrollToTop(); if ($S.aberta) { Surgir } }
   $tinhaFoco = $S.campo -and $S.campo.IsKeyboardFocused
   $chaveAntes = if ($S.campo) { $S.campo.Tag.chave }
   $S.campo = $null
   $C = $ui.Corpo.Children; $C.Clear()
   if ($aviso -or $S.enviando) {
-    $t = Texto $(if ($S.enviando) { "Enviando…" } else { $aviso.texto }) $(if ($S.enviando) { "#A3A9B8" } elseif ($aviso.ok) { "#B9DB90" } else { "#FFB09E" }) 12.5 "0,0,0,8"
+    $t = Texto $(if ($S.enviando) { "Enviando…" } else { $aviso.texto }) $(if ($S.enviando) { $CINZA } elseif ($aviso.ok) { $COR.terminou } else { "#FF8A80" }) 13 "2,0,2,9"
     [Windows.Automation.AutomationProperties]::SetLiveSetting($t, "Polite")
     [void]$C.Add($t)
   }
   if ($sel) { [void]$C.Add((Detalhe $sel)) }
   $resto = @($ordem | Where-Object { $_.address -ne $sel.address })
-  if (-not $Rede.ligada) { [void]$C.Add((Texto $(if ($Rede.erro) { $Rede.erro } else { "Ligando a ponte do Escritório…" }) "#A3A9B8" 13 "0,2,0,4")) }
-  elseif (-not $ordem.Count) { [void]$C.Add((Texto "Nenhum agente aberto agora." "#A3A9B8" 13 "0,2,0,4")) }
+  if (-not $Rede.ligada) { [void]$C.Add((Texto $(if ($Rede.erro) { $Rede.erro } else { "Ligando a ponte do Escritório…" }) $CINZA 13.5 "2,2,2,4")) }
+  elseif (-not $ordem.Count) { [void]$C.Add((Texto "Nenhum agente aberto agora." $CINZA 13.5 "2,2,2,4")) }
   if ($sel -and $resto.Count) { [void]$C.Add((Risco)) }
   foreach ($a in $resto) { [void]$C.Add((Linha-Agente $a)) }
   [void]$C.Add((Risco))
-  $f = New-Object Windows.Controls.StackPanel; $f.Orientation = "Horizontal"; $f.Margin = "-9,0,0,0"
+  $f = New-Object Windows.Controls.StackPanel; $f.Orientation = "Horizontal"; $f.Margin = "-8,0,0,-4"
+  [void]$f.Children.Add((Botao "Novo agente" "Liso" "Novo agente" { param($o, $ev) Pedir "painel" @{ nome = "novo-agente" } "Aberto no Bees." } $null))
   [void]$f.Children.Add((Botao "Escritório" "Liso" "Abrir o Escritório" { param($o, $ev) Pedir "painel" @{ nome = "escritorio" } "Abrindo o Escritório." } $null))
-  [void]$f.Children.Add((Botao "Ajustes da ilha" "Liso" "Ajustes da ilha" { param($o, $ev) Pedir "painel" @{ nome = "ilha" } "Ajustes abertos no Bees." } $null))
+  [void]$f.Children.Add((Botao "Ajustes" "Liso" "Ajustes da ilha" { param($o, $ev) Pedir "painel" @{ nome = "ilha" } "Ajustes abertos no Bees." } $null))
   [void]$C.Add($f)
   if ($tinhaFoco -and $S.campo -and $S.campo.Tag.chave -eq $chaveAntes) { [void]$S.campo.Focus() }
 }
 
+# O conteúdo chega depois da forma: aparece desfocado e um pouco acima, e assenta.
+$desce = New-Object Windows.Media.TranslateTransform; $ui.Corpo.RenderTransform = $desce
+function Surgir {
+  if (-not (Anima)) { return }
+  Levar $ui.Corpo ([Windows.UIElement]::OpacityProperty) 1.0 260 0.0 70
+  Levar $desce ([Windows.Media.TranslateTransform]::YProperty) 0.0 "fecha" -10.0
+  $b = New-Object Windows.Media.Effects.BlurEffect; $b.Radius = 0; $ui.Corpo.Effect = $b
+  $k = New-Object Windows.Media.Animation.DoubleAnimation 10, 0, (New-Object Windows.Duration ([TimeSpan]::FromMilliseconds(260)))
+  $k.Add_Completed({ $ui.Corpo.Effect = $null })
+  $b.BeginAnimation([Windows.Media.Effects.BlurEffect]::RadiusProperty, $k)
+}
+
+# O topo é o mesmo nos três tamanhos: bichinho à esquerda, o que dizer, sinal à direita.
 function Desenhar-Capsula {
   $p = @(Com-Estado "pergunta"); $f = @(Com-Estado "falhou"); $t = @(Com-Estado "trabalhando")
   $e = if ($p.Count) { "pergunta" } elseif ($f.Count) { "falhou" } elseif ($t.Count) { "trabalhando" } else { "ociosa" }
@@ -378,76 +498,125 @@ function Desenhar-Capsula {
     "pergunta" { if ($lista.Count -gt 1) { "$($lista.Count) agentes precisam de você" } else { $q = Limpo $lista[0].pergunta.texto; if ($q) { "$nome`: $q" } else { "$nome precisa de você" } } }
     "falhou" { if ($lista.Count -gt 1) { "$($lista.Count) agentes pararam com erro" } else { "$nome parou com erro" } }
     "trabalhando" { if ($lista.Count -gt 1) { "$($lista.Count) agentes trabalhando" } else { "$nome trabalhando" } }
-    "ociosa" { if ($S.aberta -or $S.sobre) { if ($Rede.ligada) { "Ninguém precisa de você" } else { "Ligando…" } } else { "" } }
+    "ociosa" { if ($Rede.ligada) { "Ninguém precisa de você" } else { "Ligando…" } }
   }
-  $lado = if ($e -eq "trabalhando") { $h = Ha-Quanto $lista[0]; if ($h -ne "agora") { $h } else { "" } } elseif ($e -in "pergunta", "falhou" -and $t.Count) { "$($t.Count) trabalhando" } else { "" }
+  $alvo = if ($S.alerta) { $S.agentes | Where-Object { $_.address -eq $S.alerta.address } | Select-Object -First 1 }
+  if ($S.alerta -and (-not $alvo -or $S.aberta)) { $S.alerta = $null }
+  $S.modo = if ($S.aberta) { "aberta" } elseif ($S.alerta) { "aviso" } elseif ($S.sobre) { "espiada" } else { "capsula" }
+  $sel = if ($S.aberta) { Selecionado }
   $S.estado = $e
-  $S.oculta = ($e -eq "ociosa") -and -not $S.aberta -and $S.ajustes.ociosa -eq $false
-  $chave = "$e|$frase|$lado|$($S.aberta)"
-  if ($chave -eq $S.capsula) { return }
-  $novo = $e -in "pergunta", "falhou" -and -not $S.capsula.StartsWith("$e|")
-  $S.capsula = $chave
-  $ui.Frase.Text = $frase; $ui.Lado.Text = $lado
-  $ui.Frase.Visibility = $(if ($frase) { "Visible" } else { "Collapsed" }); $ui.Lado.Visibility = $(if ($lado) { "Visible" } else { "Collapsed" })
-  $ui.Sinal.Text = switch ($e) { "pergunta" { "?" } "falhou" { "!" } default { "" } }
-  $ui.Sinal.Foreground = Pincel $(if ($e -eq "falhou") { "#FFFFFF" } else { "#1D0B05" })
-  $ui.Hex.Stroke = Pincel $COR[$e]; $ui.Hex.Fill = if ($e -eq "ociosa") { [Windows.Media.Brushes]::Transparent } else { Pincel $COR[$e] }
-  $ui.Caixa.BorderBrush = Pincel $(if ($e -in "pergunta", "falhou") { $COR[$e] } else { "#2A2E3A" })
-  [Windows.Automation.AutomationProperties]::SetName($ui.Topo, $(if ($frase) { "$frase. " } else { "Ilha do Bees. " }) + $(if ($S.aberta) { "Fechar" } else { "Abrir" }))
-  if ($novo -and (Anima)) {
-    # Um aviso só, quando alguém passa a precisar de você: o favo cresce e volta.
-    $ui.Hex.RenderTransformOrigin = "0.5,0.5"; $ui.Hex.RenderTransform = New-Object Windows.Media.ScaleTransform 1, 1
-    $k = New-Object Windows.Media.Animation.DoubleAnimation 1, 1.35, ([TimeSpan]::FromMilliseconds(160)); $k.AutoReverse = $true
-    $ui.Hex.RenderTransform.BeginAnimation([Windows.Media.ScaleTransform]::ScaleXProperty, $k); $ui.Hex.RenderTransform.BeginAnimation([Windows.Media.ScaleTransform]::ScaleYProperty, $k)
+  $S.oculta = ($e -eq "ociosa") -and $S.modo -notin "aberta", "aviso" -and $S.ajustes.ociosa -eq $false
+
+  $sub = ""; $quem = if ($lista.Count) { $lista } else { $S.agentes }; $sinal = $e; $texto = ""
+  if ($S.modo -eq "aviso") {
+    $quem = @($alvo); $sinal = $S.alerta.tipo; $titulo = [string]$alvo.nome
+    $sub = switch ($sinal) { "pergunta" { $q = Limpo $alvo.pergunta.texto; if ($q) { $q } else { "Precisa de você" } } "falhou" { "Parou com erro" } default { "Terminou" } }
+    $frase = "$titulo`: $sub"
+  } elseif ($sel) {
+    $quem = @($sel); $sinal = Estado-De $sel; $titulo = [string]$sel.nome
+    $sub = (@((Limpo $sel.papel), (Lugar $sel), $(if ($sinal -ne "trabalhando") { $ROTULO[$sinal] })) | Where-Object { $_ }) -join " · "
+    if ($sinal -eq "trabalhando") { $texto = Ha-Quanto $sel }
+  } else {
+    $titulo = $frase
+    if ($S.aberta) { $n = @(Com-Estado "ociosa").Count; $sub = if (-not $S.agentes.Count) { "Nenhum agente aberto" } elseif ($n) { if ($n -eq 1) { "1 livre" } else { "$n livres" } } else { "" } }
+    if ($e -eq "trabalhando") { $texto = Ha-Quanto $lista[0] } elseif ($lista.Count -gt 1) { $texto = "$($lista.Count)" }
   }
+  if ($texto -eq "agora") { $texto = "" }
+  $chave = "$($S.modo)|$titulo|$sub|$sinal|$texto|$(($quem | Where-Object { $_ } | Select-Object -First 3 | ForEach-Object { "$($_.cara)$($_.nome)$(Estado-De $_)" }) -join ',')"
+  if ($chave -eq $S.capsula) { return }
+  $S.capsula = $chave
+  $grande = $S.modo -in "aviso", "aberta"
+  $ui.Quem.Child = Turma $quem
+  $ui.Lado.Children.Clear()
+  if ($sinal -ne "ociosa") { [void]$ui.Lado.Children.Add((Sinal $sinal $(if ($grande) { 26 } else { 20 }) $texto)) }
+  $ui.Frase.Text = $titulo; $ui.Frase.FontSize = $(if ($grande) { 17 } else { 13 })
+  $ui.Sub.Text = $sub; $ui.Sub.Visibility = $(if ($sub) { "Visible" } else { "Collapsed" })
+  $ui.Dizeres.Visibility = $(if ($S.modo -eq "capsula") { "Hidden" } else { "Visible" })
+  $ui.Dizeres.Margin = $(if ($grande) { "13,0,0,1" } else { "9,0,0,1" })
+  $ui.Lado.Margin = $(if ($grande) { "12,0,20,0" } else { "10,0,9,0" })
+  # Um brilho leve da cor do estado, só para quem chama. A cápsula calma não tem efeito nenhum.
+  $brilho = if ($sinal -in "pergunta", "falhou") { $COR[$sinal] } elseif ($grande) { "#000000" } else { "" }
+  if ($brilho -ne $S.brilho) {
+    $S.brilho = $brilho; $ui.Fundo.Effect = $null
+    if ($brilho) { $d = New-Object Windows.Media.Effects.DropShadowEffect; $d.Color = (Pincel $brilho).Color; $d.BlurRadius = 18; $d.ShadowDepth = 0; $d.Opacity = $(if ($brilho -eq "#000000") { 0.6 } else { 0.5 }); $ui.Fundo.Effect = $d }
+  }
+  [Windows.Automation.AutomationProperties]::SetName($ui.Topo, "$frase. " + $(if ($S.aberta) { "Fechar" } else { "Abrir" }))
 }
 
-# A cápsula tem o tamanho do texto; aberta, a largura é fixa e a altura é a do conteúdo.
+# O tamanho de cada modo, e a mola que leva de um ao outro.
 function Medir {
   $inf = New-Object Windows.Size ([double]::PositiveInfinity), ([double]::PositiveInfinity)
+  $cara = 24.0; $folga = 7.0
   if ($S.aberta) {
-    $ui.Corpo.Measure((New-Object Windows.Size ($LARGURA - 2), ([double]::PositiveInfinity)))
-    $l = $LARGURA; $a = 36 + [Math]::Min(510, $ui.Corpo.DesiredSize.Height)
-    $ui.Rolo.VerticalScrollBarVisibility = $(if ($ui.Corpo.DesiredSize.Height -gt 510) { "Auto" } else { "Hidden" })
+    $ui.Corpo.Measure((New-Object Windows.Size $LARGURA, ([double]::PositiveInfinity)))
+    $topo = 80.0; $cara = 52.0; $folga = 16.0; $l = $LARGURA; $raio = 38.0
+    $a = 78 + [Math]::Min(500, $ui.Corpo.DesiredSize.Height)
+    $ui.Rolo.VerticalScrollBarVisibility = $(if ($ui.Corpo.DesiredSize.Height -gt 500) { "Auto" } else { "Hidden" })
+  } elseif ($S.modo -eq "aviso") {
+    $topo = 80.0; $cara = 54.0; $folga = 15.0; $l = 384.0; $a = 80.0; $raio = 40.0
   } else {
-    $l = 40.0
-    if ($ui.Frase.Text) { $ui.Frase.Measure($inf); $l += $ui.Frase.DesiredSize.Width + 4 }
-    if ($ui.Lado.Text) { $ui.Lado.Measure($inf); $l += $ui.Lado.DesiredSize.Width }
-    $l = [Math]::Min($l, 380); $a = 36.0
+    $topo = $(if ($S.modo -eq "espiada") { 40.0 } else { 36.0 })
+    $ui.Quem.Child.Measure($inf); $ui.Lado.Measure($inf)
+    $l = $folga + $cara * $ui.Quem.Child.DesiredSize.Width / 64 + $ui.Lado.DesiredSize.Width
+    if ($S.modo -eq "espiada") { $ui.Dizeres.Measure($inf); $l = [Math]::Min(400, $l + $ui.Dizeres.DesiredSize.Width + 8) } else { $l = [Math]::Max(112, $l + 26) }
+    $a = $topo; $raio = $topo / 2
   }
   $l = [Math]::Ceiling($l); $a = [Math]::Ceiling($a)
-  if ($l -eq $S.larg -and $a -eq $S.alt) { return }
-  $primeira = $S.larg -eq 0; $S.larg = $l; $S.alt = $a
-  $alvos = @(@([Windows.FrameworkElement]::WidthProperty, $l), @([Windows.FrameworkElement]::HeightProperty, $a), @([Windows.Controls.Canvas]::LeftProperty, (($J.Width - $l) / 2)))
-  foreach ($v in $alvos) {
-    if ($primeira -or -not (Anima)) { $ui.Caixa.BeginAnimation($v[0], $null); $ui.Caixa.SetValue($v[0], [double]$v[1]) }
-    else {
-      $k = New-Object Windows.Media.Animation.DoubleAnimation ([double]$v[1]), ([TimeSpan]::FromMilliseconds(190))
-      $k.EasingFunction = New-Object Windows.Media.Animation.CubicEase
-      $ui.Caixa.BeginAnimation($v[0], $k)
-    }
-  }
+  $medida = "$l|$a|$cara"
+  if ($medida -eq $S.medida) { return }
+  $jeito = if (-not $S.medida) { $null } elseif ($a -lt $S.alt -or ($a -eq $S.alt -and $l -lt $S.larg)) { "fecha" } else { "abre" }
+  $S.medida = $medida; $S.larg = $l; $S.alt = $a
+  if ($S.modo -ne "capsula" -and $J.Height -ne $ALTA) { $J.Height = $ALTA }
+  $S.encolheEm = [DateTime]::Now.AddMilliseconds(700)
+  $S.mover = @{ ret = (New-Object Windows.Rect (($J.Width - $l) / 2), $CIMA, $l, $a); raio = [double]$raio; topo = [double]$topo; cara = [double]$cara; folga = $folga; jeito = $jeito; dizer = $S.modo -ne "capsula" }
+  # A mola só parte depois que o conteúdo novo foi desenhado: senão o começo dela se perde nesse tempo.
+  if ($jeito) { [void]$J.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]{ try { Mover } catch { Anotar $_ } }) } else { Mover }
+}
+function Mover {
+  $m = $S.mover; if (-not $m) { return }
+  $S.mover = $null; $jeito = $m.jeito
+  Levar $FORMA ([Windows.Media.RectangleGeometry]::RectProperty) $m.ret $jeito
+  Levar $FORMA ([Windows.Media.RectangleGeometry]::RadiusXProperty) $m.raio $jeito
+  Levar $FORMA ([Windows.Media.RectangleGeometry]::RadiusYProperty) $m.raio $jeito
+  Levar $ui.Topo ([Windows.Controls.Canvas]::LeftProperty) ([double]$m.ret.X) $jeito
+  Levar $ui.Topo ([Windows.FrameworkElement]::WidthProperty) ([double]$m.ret.Width) $jeito
+  Levar $ui.Topo ([Windows.FrameworkElement]::HeightProperty) $m.topo $jeito
+  Levar $ui.Quem ([Windows.FrameworkElement]::HeightProperty) $m.cara $jeito
+  $ui.Quem.Margin = New-Object Windows.Thickness $m.folga, 0, 0, 0
+  if ($jeito -and $m.dizer) { Levar $ui.Dizeres ([Windows.UIElement]::OpacityProperty) 1.0 220 0.0 60 }
 }
 
 function Atualizar {
   Desenhar-Capsula
-  if ($S.aberta) { Desenhar-Painel }
+  # Fechada, o painel já fica pronto atrás (fora da hora de uma mola): abrir é só mover.
+  if ($S.aberta -or [DateTime]::Now -gt $S.encolheEm) { Desenhar-Painel }
   Medir
   $v = if ($S.oculta -or $S.telaCheia) { "Hidden" } else { "Visible" }
   if ($ui.Caixa.Visibility -ne $v) { $ui.Caixa.Visibility = $v }
 }
 function Escolher($address) { $S.escolhido = $address; $S.aviso = $null; $S.desenho = ""; Atualizar }
 function Abrir-Fechar([bool]$abrir) {
-  $S.aberta = $abrir; $S.escolhido = $null; $S.desenho = ""; $S.pergunta = ""
-  if (-not $abrir) { $S.aviso = $null; $S.campo = $null; Soltar-Teclado }
-  $ui.Rolo.Visibility = $(if ($abrir) { "Visible" } else { "Collapsed" })
+  $S.aberta = $abrir; $S.escolhido = $null
+  $S.alerta = $null
+  if ($abrir) { $ui.Rolo.IsEnabled = $true; $ui.Rolo.Visibility = "Visible"; $S.liberaEm = [DateTime]::Now.AddMilliseconds(450); Surgir }
+  else {
+    $S.aviso = $null; Soltar-Teclado
+    $S.sobre = $false  # fechou: volta direto para a cápsula, mesmo com o mouse em cima
+    if (Anima) {
+      $k = New-Object Windows.Media.Animation.DoubleAnimation 0, (New-Object Windows.Duration ([TimeSpan]::FromMilliseconds(130)))
+      $k.Add_Completed({ if (-not $S.aberta) { $ui.Rolo.Visibility = "Hidden"; $ui.Rolo.IsEnabled = $false } })
+      $ui.Corpo.BeginAnimation([Windows.UIElement]::OpacityProperty, $k)
+    } else { $ui.Rolo.Visibility = "Hidden"; $ui.Rolo.IsEnabled = $false }
+  }
   Atualizar
 }
 
 # ---------------- teclado: a ilha só pega o foco quando você clica para escrever ----------------
 $GWL = -20; $SEM_FOCO = 0x08000000; $FERRAMENTA = 0x80
+# A última janela que não é a ilha: é para ela que o teclado volta, seja como for que a ilha o pegou.
+function Lembrar-Janela { $f = [Bees.Nativo]::GetForegroundWindow(); if ($f -ne $S.hwnd -and $f -ne [IntPtr]::Zero) { $S.devolver = $f } }
 function Pegar-Teclado {
-  $f = [Bees.Nativo]::GetForegroundWindow(); if ($f -ne $S.hwnd) { $S.devolver = $f }
+  Lembrar-Janela
   [void][Bees.Nativo]::SetWindowLong($S.hwnd, $GWL, ([Bees.Nativo]::GetWindowLong($S.hwnd, $GWL) -band (-bnot $SEM_FOCO)))
   [void]$J.Activate()
 }
@@ -455,8 +624,22 @@ function Soltar-Teclado {
   if ($S.hwnd -eq [IntPtr]::Zero) { return }
   # Se o teclado ainda está aqui, volta para a janela em que você estava.
   if ($S.devolver -and [Bees.Nativo]::GetForegroundWindow() -eq $S.hwnd) { [void][Bees.Nativo]::SetForegroundWindow($S.devolver) }
-  $S.devolver = $null
   [void][Bees.Nativo]::SetWindowLong($S.hwnd, $GWL, ([Bees.Nativo]::GetWindowLong($S.hwnd, $GWL) -bor $SEM_FOCO -bor $FERRAMENTA))
+}
+# Compara com a foto anterior: quem passou a chamar, quem falhou e quem terminou ganha um aviso.
+function Avisar {
+  $agora = @{}; $novo = $null
+  foreach ($a in $S.agentes) {
+    $e = Estado-De $a; $agora[$a.address] = $e
+    if ($null -eq $S.antes) { continue }
+    $era = $S.antes[$a.address]
+    if ($e -eq $era) { continue }
+    $tipo = if ($e -in "pergunta", "falhou") { $e } elseif ($era -eq "trabalhando" -and $e -eq "ociosa") { "terminou" }
+    if ($tipo -and ($tipo -ne "terminou" -or -not $novo)) { $novo = @{ address = $a.address; tipo = $tipo; ate = [DateTime]::Now.AddSeconds($(if ($tipo -eq "terminou") { 4 } else { 7 })) } }
+  }
+  if ($Rede.ligada) { $S.antes = $agora }
+  if ($S.alerta -and $S.alerta.tipo -ne "terminou" -and $agora[$S.alerta.address] -ne $S.alerta.tipo) { $S.alerta = $null }  # já foi respondida
+  if ($novo -and -not $S.aberta -and ($novo.tipo -ne "terminou" -or -not $S.alerta)) { $S.alerta = $novo }
 }
 $J.Add_SourceInitialized({ $S.hwnd = (New-Object Windows.Interop.WindowInteropHelper $J).Handle; Soltar-Teclado })
 $J.Add_Deactivated({ Soltar-Teclado })
@@ -489,13 +672,19 @@ $ui.Topo.Add_PreviewMouseLeftButtonUp({
   }
   $S.arrasto = $null
 })
-$ui.Topo.Add_Click({ if ($S.arrastou) { $S.arrastou = $false; return }; Abrir-Fechar (-not $S.aberta) })
+$ui.Topo.Add_Click({
+  if ($S.arrastou) { $S.arrastou = $false; return }
+  $de = if (-not $S.aberta -and $S.alerta) { $S.alerta.address }
+  Abrir-Fechar (-not $S.aberta)
+  if ($de) { Escolher $de }
+})
 $ui.Caixa.Add_MouseEnter({ $S.sobre = $true; Atualizar })
 $ui.Caixa.Add_MouseLeave({ $S.sobre = $false; Atualizar })
 
 # ---------------- o relógio da janela ----------------
 function Bater {
   $agora = [DateTime]::Now
+  Lembrar-Janela
   if (($agora - $S.ajustesEm).TotalSeconds -gt 2) {
     $S.ajustesEm = $agora
     $S.ajustes = Ler-Json $AJUSTES
@@ -509,11 +698,17 @@ function Bater {
   if ($S.versao -ne $Rede.versao) {
     $S.versao = $Rede.versao; $S.sujo = $true
     try { $S.agentes = @((ConvertFrom-Json $Rede.foto).agentes | Where-Object { $_ }) } catch { }
+    Avisar
   }
   if (-not $Rede.ligada -and $S.agentes.Count) {
     # Sem ponte há mais de 5 s: melhor não mostrar nada do que mostrar coisa velha.
     if (-not $S.caiu) { $S.caiu = $agora } elseif (($agora - $S.caiu).TotalSeconds -gt 5) { $S.agentes = @() }
   } elseif ($Rede.ligada) { if ($S.caiu) { $S.caiu = $null; $S.versao = -1 } }
+  if ($S.modo -eq "capsula" -and $J.Height -ne $BAIXA -and $agora -gt $S.encolheEm) { $J.Height = $BAIXA }
+  if ($S.alerta) {
+    if ($S.sobre -and ($S.alerta.ate - $agora).TotalSeconds -lt 1.5) { $S.alerta.ate = $agora.AddSeconds(1.5) }  # o mouse em cima segura o aviso
+    if ($agora -gt $S.alerta.ate) { $S.alerta = $null; $S.sujo = $true }
+  }
   $r = $Rede.resposta
   if ($r) {
     $Rede.resposta = $null
