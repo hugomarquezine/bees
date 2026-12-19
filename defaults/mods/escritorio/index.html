@@ -168,6 +168,11 @@
     border: 0; background: transparent; text-align: left; cursor: pointer; }
   .row:hover { background: var(--panel-2); }
   .row.need { background: #ff6b4a14; }
+  .cara { position: relative; flex: none; display: inline-block; }
+  .cara img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .lbl.pin .cara { display: none; }
+  .dhead .cara { margin-right: -2px; }
+  .dhead .sala { margin-left: auto; }
   .row .t { display: flex; flex-direction: column; min-width: 0; flex: 1; }
   .row .t strong { font-size: 15px; font-weight: 600; }
   .row .t span { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -935,13 +940,18 @@ function nextNeed() {
 // ================= etiquetas e placas =================
 const LBL = { working: "trabalhando", need: "precisa de você", idle: "livre", error: "parou com erro" };
 const labelNodes = new Map(), leaderNodes = new Map(), plaqueNodes = [];
+function caraHTML(a, tam) {
+  if (!a.cara) return "";
+  const [forma, cor, olhos] = a.cara.split("-"), rosto = a.status === "need" ? "pergunta" : a.status === "error" ? "falhou" : "livre";
+  return `<span class="cara" aria-hidden="true" style="width:${tam}px;height:${tam}px"><img src="/caras/corpo-${forma}-${cor}.png" alt=""><img src="/caras/rosto-${forma}-${olhos}-${rosto}.png" alt=""></span>`;
+}
 function markHTML(s, solid) {
   return `<span class="mk" aria-hidden="true">${s === "need" ? `<span class="bang${solid ? " solid" : ""}">?</span>` : s === "error" ? '<span class="xmark">×</span>' : s === "working" ? '<span class="dot"></span>' : '<span class="ring"></span>'}</span>`;
 }
 function fillLabel(b, a) {
   b.className = "lbl " + a.status + (selected === a ? " sel" : "");
-  if (a.status === "need") b.innerHTML = markHTML("need") + `<span class="nm" aria-hidden="true">${a.name}</span><span class="sr-only">${a.name}, precisa de você: ${a.ask[0]}</span>`;
-  else b.innerHTML = markHTML(a.status) + `<span class="nm" aria-hidden="true">${a.name}</span><span class="sr-only">${a.name}, ${LBL[a.status]}</span>`;
+  if (a.status === "need") b.innerHTML = markHTML("need") + caraHTML(a, 20) + `<span class="nm" aria-hidden="true">${a.name}</span><span class="sr-only">${a.name}, precisa de você: ${a.ask[0]}</span>`;
+  else b.innerHTML = markHTML(a.status) + caraHTML(a, 20) + `<span class="nm" aria-hidden="true">${a.name}</span><span class="sr-only">${a.name}, ${LBL[a.status]}</span>`;
   b.title = `${a.name}, ${LBL[a.status]}`;
   b.dataset.sig = a.status + a.ask[0] + (selected === a);
 }
@@ -1108,7 +1118,7 @@ const ORDER = { need: 0, error: 1, working: 2, idle: 3 };
 function rowSub(a) { return a.status === "need" ? a.ask[0] : a.status === "error" ? a.err[0] : a.status === "idle" ? "Livre, esperando tarefa" : a.task; }
 function fillRow(b, a) {
   b.className = "row" + (a.status === "need" ? " need" : "");
-  b.innerHTML = `${markHTML(a.status, true)}<span class="t"><strong>${a.name}</strong><span><span class="sr-only">${LBL[a.status]}: </span>${rowSub(a)}</span></span>`;
+  b.innerHTML = `${caraHTML(a, 34)}${markHTML(a.status, true)}<span class="t"><strong>${a.name}</strong><span><span class="sr-only">${LBL[a.status]}: </span>${rowSub(a)}</span></span>`;
 }
 function showList(f, from, noFocus) { filter = f; selected = null; openPanel("list", from); renderList(); syncLabels(false); counts(); applyFilter(); if (!noFocus) focusTitle(); }
 function renderList() {
@@ -1262,6 +1272,7 @@ function fromLive(x, i) {
   return { id: i, address: x.address, live: true, recepcao: !!x.recepcao, sala: x.recepcao ? RECEPCAO : limpo(x.sala) || "Escritório", app: x.app,
     name: x.recepcao ? RECEPCAO : limpo(x.nome) || (nome ? (nome.length > 24 ? nome.slice(0, 23) + "…" : nome) : `${limpo(x.app)} ${x.address}`),
     status: ST[x.estado] || "idle", done: x.estado === "done",
+    cara: /^[a-z]+-[a-z]+-[a-z]+$/.test(String(x.cara)) ? x.cara : "", papel: limpo(x.papel),
     task: nome || limpo(x.espaco) || "Trabalhando", ask: [limpo(x.pergunta?.texto) || "Está esperando você no terminal", null],
     opcoes: (x.pergunta?.opcoes || []).map(o => ({ n: String(o.n).replace(/\D/g, "").slice(0, 1), texto: limpo(o.texto), desc: limpo(o.desc) }))
       .filter(o => o.n && !/^(type something|chat about this)\.?$/i.test(o.texto)),
@@ -1294,9 +1305,9 @@ function aplicar(d) {
     if (selected && panelMode === "detail") renderDetail(selected, true);
   } else {
     novos.forEach((n, i) => {
-      const a = agents[i], prev = a.status, sig = x => x.status + x.ask[0] + x.task + x.name + JSON.stringify(x.opcoes) + x.done;
+      const a = agents[i], prev = a.status, sig = x => x.status + x.ask[0] + x.task + x.name + JSON.stringify(x.opcoes) + x.done + x.cara;
       if (sig(a) === sig(n) && a.task === n.task) return;
-      Object.assign(a, { status: n.status, task: n.task, ask: n.ask, opcoes: n.opcoes, livre: n.livre, sugerida: n.sugerida, name: n.name, done: n.done });
+      Object.assign(a, { status: n.status, task: n.task, ask: n.ask, opcoes: n.opcoes, livre: n.livre, sugerida: n.sugerida, name: n.name, done: n.done, cara: n.cara, papel: n.papel });
       updateAgent(a, prev);
       if (panelMode === "list") renderRows();
     });
@@ -1340,7 +1351,7 @@ function renderDetailLive(a, live) {
     main = `<form class="reply" id="replyF"><label class="sr-only" for="replyI">Mensagem para ${esc(a.name)}</label><input id="replyI" type="text" placeholder="${ocupado ? "Ele está trabalhando. Espere terminar…" : "Escreva para ele…"}" autocomplete="off" maxlength="2000"${ocupado ? " disabled" : ""}><button class="primary" type="submit"${ocupado ? " disabled" : ""}>Enviar</button></form>`;
   }
   panel.classList.add("chatting");
-  pBody.innerHTML = `<div class="detail comchat"><div class="dhead">${pill}<span class="sala">${esc(a.room)}</span></div>${equipeHTML(a)}
+  pBody.innerHTML = `<div class="detail comchat"><div class="dhead">${caraHTML(a, 44)}${pill}<span class="sala">${esc(a.room)}</span></div>${equipeHTML(a)}
     <div class="chat" id="chatL" role="log" aria-live="polite" aria-label="Conversa com ${esc(a.name)}"></div>${main}
     ${a.room === "Plantão" && plPend ? `<button class="primary irpl" id="irPl">Aprovar no Plantão (${plPend})</button>` : ""}
     <div class="dfoot"><button class="secondary" id="term">Mostrar no app</button><button class="secondary" id="backList">Todos os agentes</button></div></div>`;
@@ -1650,7 +1661,7 @@ let setores = [];
 function equipeHTML(a) {
   if (a.recepcao) return "";
   const opts = ["Escritório", ...setores].map(s => `<option${s === a.sala ? " selected" : ""}>${esc(s)}</option>`).join("");
-  return `<div class="equipe" id="equipeB"><span class="tsk" title="${esc(a.task)}">${esc(a.task)}</span>
+  return `<div class="equipe" id="equipeB"><span class="tsk" title="${esc(a.task)}">${a.papel ? `${esc(a.papel)} · ` : ""}${esc(a.task)}</span>
     <button class="link" id="renA">Renomear</button>
     <label class="sr-only" for="setorS">Setor de ${esc(a.name)}</label><select id="setorS">${opts}<option value="+novo">+ Novo setor…</option></select></div>`;
 }

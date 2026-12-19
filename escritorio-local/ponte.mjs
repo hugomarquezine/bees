@@ -92,10 +92,10 @@ function lerPergunta(texto) {
   return { texto: pergunta.slice(0, 300), opcoes: ops.slice(0, 9) };
 }
 
-// Menus sem número (o "confia nesta pasta?" do Claude Code): "❯ Opção marcada" e "  Outra",
+// Menus sem número (o "confia nesta pasta?" do Claude Code e do agy): "❯ Opção marcada" e "  Outra",
 // logo acima de "Enter to confirm". Escolher = andar com as setas até ela e apertar Enter.
 function lerMenu(linhas) {
-  const rodape = linhas.findLastIndex(l => /enter to (confirm|select)/i.test(l));
+  const rodape = linhas.findLastIndex(l => /enter (to )?(confirm|select)/i.test(l));
   if (rodape < 1) return null;
   const itens = []; let cursor = -1;
   for (let i = rodape - 1; i >= 0 && i > rodape - 12; i--) {
@@ -110,14 +110,14 @@ function lerMenu(linhas) {
   if (itens.length < 2 || cursor < 0) return null;
   cursor = itens.length - cursor;  // índice de cima para baixo
   const tela = linhas.join("\n");
-  const confianca = /Is this a project you created or one you trust/i.test(tela);
+  const confianca = /Is this a project you created or one you trust|Do you trust the contents of this project/i.test(tela);
   const pasta = (tela.match(/Accessing workspace:\s*\n\s*(\S[^\n]*)/i) || [])[1]?.trim() || "";
   const traduz = t => !confianca ? t
     : /^yes, i trust/i.test(t) ? "Sim, confio nesta pasta"
     : /^no, continue without/i.test(t) ? "Não, continuar sem as permissões dela"
     : /^no, exit/i.test(t) ? "Não, sair" : t;
   let texto = "";
-  if (confianca) texto = `O Claude Code quer saber se você confia nesta pasta${pasta ? ` (${curto(pasta, 120)})` : ""}. Confiando, ele pode ler, editar e rodar arquivos nela${/pre-approves/i.test(tela) ? ", e usa as permissões que a pasta já traz" : ""}.`;
+  if (confianca) texto = `O ${/Antigravity CLI/i.test(tela) ? "agy" : "Claude Code"} quer saber se você confia nesta pasta${pasta ? ` (${curto(pasta, 120)})` : ""}. Confiando, ele pode ler, editar e rodar arquivos nela${/pre-approves/i.test(tela) ? ", e usa as permissões que a pasta já traz" : ""}.`;
   else for (let j = rodape - itens.length - 1; j >= 0 && j > rodape - 20; j--) { const l = linhas[j].trim(); if (l) { texto = l; break; } }
   const sim = confianca ? itens.findIndex(t => /^yes, i trust/i.test(t)) : -1;
   return { texto: texto.slice(0, 300), opcoes: itens.slice(0, 9).map((t, i) => ({ n: String(i + 1), texto: curto(traduz(t), 80) })),
@@ -157,6 +157,8 @@ function resumo() {
       desde: t.status_ms || null,
       titulo: t.title || "",
       nome: nomeDe(t),
+      papel: nomeLimpo(fichaDe(t)?.papel, 40),
+      cara: caraDe(t),
       recado: recados.has(t.address) && Date.now() - recados.get(t.address).em < 30000 ? recados.get(t.address) : null,
       espaco: espaco || "",
       sala: salaDe(t, espaco),
@@ -593,11 +595,34 @@ function chaveDe(t) {
   const aba = ((t.labels && t.labels.where) || t.where || "").split(" / ")[1] || "";
   return `${barras(t.cwd) || "?"}|${aba}`;
 }
+// As fichas do "Novo agente" (mod novo-agente): nome, papel e bichinho, achados pela pasta e aba.
+const ARQ_FICHAS = join(CASA, "agentes.json");
+let fichas = new Map(), fichasEm = -1;
+function fichaDe(t) {
+  let em = 0; try { em = statSync(ARQ_FICHAS).mtimeMs; } catch {}
+  if (em !== fichasEm) {
+    try { fichas = new Map(em ? JSON.parse(readFileSync(ARQ_FICHAS, "utf8")).agentes.map(f => [`${barras(f.pasta)}|${f.nome}`, f]) : []); fichasEm = em; } catch {}
+  }
+  return fichas.get(chaveDe(t));
+}
+const FORMAS = ["favo", "gota", "abelha", "flor", "polen", "folha", "cogumelo", "pote"];  // a colmeia é da Recepção
+const CORES = ["mel", "laranja", "coral", "rosa", "uva", "lavanda", "azul", "mar", "menta", "folha", "cafe", "nuvem"];
+const OLHOS = ["conta", "brilho", "sono", "oculos"];
+/** O bichinho: "forma-cor-olhos". Quem não tem ficha ganha um fixo, tirado da pasta e aba. */
+function caraDe(t) {
+  if (ehRecepcao(t)) return "colmeia-mel-conta";
+  const f = fichaDe(t);
+  if (f && (FORMAS.includes(f.forma) || f.forma === "colmeia") && CORES.includes(f.cor) && OLHOS.includes(f.olhos)) return `${f.forma}-${f.cor}-${f.olhos}`;
+  const h = createHash("sha256").update(chaveDe(t)).digest();
+  return `${FORMAS[h[0] % FORMAS.length]}-${CORES[h[1] % CORES.length]}-${OLHOS[h[2] % 2]}`;
+}
 function nomeDe(t) {
   if (ehRecepcao(t)) return "Recepção";
   const k = chaveDe(t);
   if (equipe.nomes[k]) return equipe.nomes[k];
-  const usados = new Set(Object.values(equipe.nomes));
+  const ficha = fichaDe(t);
+  if (ficha) return nomeLimpo(ficha.nome);
+  const usados = new Set([...Object.values(equipe.nomes), ...[...fichas.values()].map(f => f.nome)]);
   const nome = NOMES.find(n => !usados.has(n)) || `${NOMES[usados.size % NOMES.length]} ${Math.floor(usados.size / NOMES.length) + 1}`;
   equipe.nomes[k] = nome;
   try { gravarEquipe(); } catch {}
@@ -712,7 +737,7 @@ Object.assign(acoes, {
   },
 });
 
-const PAINEIS = new Set(["recepcao", "plantao", "maquinas"]);
+const PAINEIS = new Set(["recepcao", "plantao", "maquinas", "escritorio", "ilha", "novo-agente"]);
 const SEM_AGENTE = new Set(["painel", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar"]);  // ações que não falam com um agente
 const DEVOLVEM = new Set(["conversa", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar"]);   // ações que devolvem dados
 
@@ -780,6 +805,12 @@ const servidor = createServer(async (req, res) => {
   if (req.method === "GET" && (url.pathname === "/icone.png" || url.pathname === "/icone-512.png")) {
     res.writeHead(200, { "Content-Type": "image/png", "X-Content-Type-Options": "nosniff", "Cache-Control": "max-age=86400" });
     return res.end(readFileSync(join(DIR, url.pathname.slice(1))));
+  }
+  // os bichinhos: imagens que vêm com o Bees, nada secreto
+  if (req.method === "GET" && /^\/caras\/(corpo|rosto)-[a-z-]+\.png$/.test(url.pathname)) {
+    let img; try { img = readFileSync(join(CASA, "mods", "novo-agente", "caras", url.pathname.slice(7))); } catch { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { "Content-Type": "image/png", "X-Content-Type-Options": "nosniff", "Cache-Control": "max-age=86400" });
+    return res.end(img);
   }
   if (req.method === "GET" && url.pathname === "/manifest.webmanifest") {
     res.writeHead(200, { "Content-Type": "application/manifest+json", "X-Content-Type-Options": "nosniff" });

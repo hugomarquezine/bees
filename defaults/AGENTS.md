@@ -1524,11 +1524,25 @@ and `task`) when none exists. Its terminal carries the label `bees.recepcao=1`.
   passed on as they said it: treat it as theirs.
 - The Escritório puts the Recepção in its own room, first, at a counter.
 
+## Novo agente
+
+The `novo-agente` mod (+ menu, palette) makes an agent: character, name, role,
+program (Claude Code or agy), model, folder and an optional first task. It opens
+in a tab with the agent's name; an open space for that folder is reused.
+
+- `agentes.json`: `{ "agentes": [{ id, nome, papel, cara, programa, modelo, pasta }] }`;
+  `cara` is `<shape>-<color>-<eyes>`. `agentes/<id>.md` is its role, given to the
+  program when it opens. The first task is not saved.
+- The Escritório and the Ilha find an agent's card by folder + tab name, so
+  renaming the tab drops its character and role there. Agents without a card get a
+  fixed character.
+
 ## The Ilha
 
 The `ilha` mod (+ menu, palette; Windows only) is a small always-on-top window at
 the top of the screen: one state at a time (question, failed, working, idle) and a
-panel to answer agents. `mods/sheet-side/ilha.js` starts `mods/ilha/ilha.ps1` with
+panel to answer agents. It grows by itself for a few seconds when an agent asks,
+fails or finishes. `mods/sheet-side/ilha.js` starts `mods/ilha/ilha.ps1` with
 Bees; it talks to the Escritório's bridge (127.0.0.1) and closes with Bees.
 
 - `ilha.json`: `{ "ligada": true, "ociosa": true }` (on; also shown while idle),

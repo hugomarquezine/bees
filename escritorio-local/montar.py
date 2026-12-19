@@ -178,6 +178,7 @@ function fromLive(x, i) {
   return { id: i, address: x.address, live: true, recepcao: !!x.recepcao, sala: x.recepcao ? RECEPCAO : limpo(x.sala) || "Escritório", app: x.app,
     name: x.recepcao ? RECEPCAO : limpo(x.nome) || (nome ? (nome.length > 24 ? nome.slice(0, 23) + "…" : nome) : `${limpo(x.app)} ${x.address}`),
     status: ST[x.estado] || "idle", done: x.estado === "done",
+    cara: /^[a-z]+-[a-z]+-[a-z]+$/.test(String(x.cara)) ? x.cara : "", papel: limpo(x.papel),
     task: nome || limpo(x.espaco) || "Trabalhando", ask: [limpo(x.pergunta?.texto) || "Está esperando você no terminal", null],
     opcoes: (x.pergunta?.opcoes || []).map(o => ({ n: String(o.n).replace(/\D/g, "").slice(0, 1), texto: limpo(o.texto), desc: limpo(o.desc) }))
       .filter(o => o.n && !/^(type something|chat about this)\.?$/i.test(o.texto)),
@@ -210,9 +211,9 @@ function aplicar(d) {
     if (selected && panelMode === "detail") renderDetail(selected, true);
   } else {
     novos.forEach((n, i) => {
-      const a = agents[i], prev = a.status, sig = x => x.status + x.ask[0] + x.task + x.name + JSON.stringify(x.opcoes) + x.done;
+      const a = agents[i], prev = a.status, sig = x => x.status + x.ask[0] + x.task + x.name + JSON.stringify(x.opcoes) + x.done + x.cara;
       if (sig(a) === sig(n) && a.task === n.task) return;
-      Object.assign(a, { status: n.status, task: n.task, ask: n.ask, opcoes: n.opcoes, livre: n.livre, sugerida: n.sugerida, name: n.name, done: n.done });
+      Object.assign(a, { status: n.status, task: n.task, ask: n.ask, opcoes: n.opcoes, livre: n.livre, sugerida: n.sugerida, name: n.name, done: n.done, cara: n.cara, papel: n.papel });
       updateAgent(a, prev);
       if (panelMode === "list") renderRows();
     });
@@ -256,7 +257,7 @@ function renderDetailLive(a, live) {
     main = `<form class="reply" id="replyF"><label class="sr-only" for="replyI">Mensagem para ${esc(a.name)}</label><input id="replyI" type="text" placeholder="${ocupado ? "Ele está trabalhando. Espere terminar…" : "Escreva para ele…"}" autocomplete="off" maxlength="2000"${ocupado ? " disabled" : ""}><button class="primary" type="submit"${ocupado ? " disabled" : ""}>Enviar</button></form>`;
   }
   panel.classList.add("chatting");
-  pBody.innerHTML = `<div class="detail comchat"><div class="dhead">${pill}<span class="sala">${esc(a.room)}</span></div>${equipeHTML(a)}
+  pBody.innerHTML = `<div class="detail comchat"><div class="dhead">${caraHTML(a, 44)}${pill}<span class="sala">${esc(a.room)}</span></div>${equipeHTML(a)}
     <div class="chat" id="chatL" role="log" aria-live="polite" aria-label="Conversa com ${esc(a.name)}"></div>${main}
     ${a.room === "Plantão" && plPend ? `<button class="primary irpl" id="irPl">Aprovar no Plantão (${plPend})</button>` : ""}
     <div class="dfoot"><button class="secondary" id="term">Mostrar no app</button><button class="secondary" id="backList">Todos os agentes</button></div></div>`;
@@ -566,7 +567,7 @@ let setores = [];
 function equipeHTML(a) {
   if (a.recepcao) return "";
   const opts = ["Escritório", ...setores].map(s => `<option${s === a.sala ? " selected" : ""}>${esc(s)}</option>`).join("");
-  return `<div class="equipe" id="equipeB"><span class="tsk" title="${esc(a.task)}">${esc(a.task)}</span>
+  return `<div class="equipe" id="equipeB"><span class="tsk" title="${esc(a.task)}">${a.papel ? `${esc(a.papel)} · ` : ""}${esc(a.task)}</span>
     <button class="link" id="renA">Renomear</button>
     <label class="sr-only" for="setorS">Setor de ${esc(a.name)}</label><select id="setorS">${opts}<option value="+novo">+ Novo setor…</option></select></div>`;
 }
@@ -660,6 +661,18 @@ function balcao(g, cx, y) {
 # placa da sala presa na viga de cima do vidro do fundo da PRÓPRIA sala (antes caía na sala da frente)
 rep("rooms.push({ name, list, anchor: [ox + RW / 2, 0, oy + RD] });", "rooms.push({ name, list, anchor: [ox + RW / 2, WALL, oy] });")
 rep("const w = d.offsetWidth, h = d.offsetHeight, l = sx - w / 2, t = sy + 12;", "const w = d.offsetWidth, h = d.offsetHeight, l = sx - w / 2, t = sy - h - 6;")
+
+# os bichinhos (mod novo-agente) na lista, na conversa e na etiqueta de cada agente
+rep("""  b.innerHTML = `${markHTML(a.status, true)}<span class="t">""", """  b.innerHTML = `${caraHTML(a, 34)}${markHTML(a.status, true)}<span class="t">""")
+rep("""  else b.innerHTML = markHTML(a.status) + `<span class="nm\"""", """  else b.innerHTML = markHTML(a.status) + caraHTML(a, 20) + `<span class="nm\"""")
+rep("""b.innerHTML = markHTML("need") + `<span class="nm\"""", """b.innerHTML = markHTML("need") + caraHTML(a, 20) + `<span class="nm\"""")
+rep("function markHTML(s, solid) {", """function caraHTML(a, tam) {
+  if (!a.cara) return "";
+  const [forma, cor, olhos] = a.cara.split("-"), rosto = a.status === "need" ? "pergunta" : a.status === "error" ? "falhou" : "livre";
+  return `<span class="cara" aria-hidden="true" style="width:${tam}px;height:${tam}px"><img src="/caras/corpo-${forma}-${cor}.png" alt=""><img src="/caras/rosto-${forma}-${olhos}-${rosto}.png" alt=""></span>`;
+}
+function markHTML(s, solid) {""")
+rep("  .row .t { display: flex;", "  .cara { position: relative; flex: none; display: inline-block; }\n  .cara img { position: absolute; inset: 0; width: 100%; height: 100%; }\n  .lbl.pin .cara { display: none; }\n  .dhead .cara { margin-right: -2px; }\n  .dhead .sala { margin-left: auto; }\n  .row .t { display: flex;")
 
 rep("<title>Escritório · Bees</title>", "<title>Escritório · Bees</title>\n"
     '<link rel="icon" type="image/png" href="/icone.png">\n'

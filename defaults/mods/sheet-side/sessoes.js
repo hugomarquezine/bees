@@ -63,11 +63,24 @@ async function conversaDoClaude(pid) {
   return info?.sessionId ? { sessionId: String(info.sessionId), cwd: String(info.cwd ?? "") } : null;
 }
 
+// O agente criado no "Novo agente" volta com o modelo e o papel dele (a ficha é achada pela pasta e aba).
+async function ficha(cwd, onde) {
+  const barras = (p) => String(p || "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+  const aba = String(onde ?? "").split(" / ")[1] ?? "";
+  const lista = json(await readTextFile(appHome() + sep() + "agentes.json").catch(() => ""))?.agentes;
+  const f = Array.isArray(lista) ? lista.find((x) => x?.programa === "claude" && x.nome === aba && barras(x.pasta) === barras(cwd)) : null;
+  if (!f || !/^[\w-]+$/.test(String(f.id))) return null;
+  const papel = [appHome(), "agentes", `${f.id}.md`].join(sep());
+  const temPapel = (await readTextFile(papel).catch(() => null)) !== null;
+  return { modelo: /^[\w.-]+$/.test(String(f.modelo)) ? f.modelo : "", papel: temPapel ? papel : "" };
+}
+
 // O que digitar no shell para voltar à pasta e retomar a conversa.
-function comando(shell, cwd, sessionId) {
+function comando(shell, cwd, sessionId, agente) {
   if (!/^[0-9a-f-]{8,64}$/i.test(sessionId)) return null;
   const nome = base(shell).toLowerCase();
-  const resume = `claude --resume ${sessionId}`;
+  const aspas = (p) => /^(powershell|pwsh)/.test(nome) ? `'${p.replace(/'/g, "''")}'` : /^cmd/.test(nome) ? `"${p}"` : `'${p.replace(/'/g, "'\\''")}'`;
+  const resume = `claude --resume ${sessionId}` + (agente?.modelo ? ` --model ${agente.modelo}` : "") + (agente?.papel ? ` --append-system-prompt-file ${aspas(agente.papel)}` : "");
   if (!cwd) return resume;
   if (/^(powershell|pwsh)/.test(nome)) return `Set-Location -LiteralPath '${cwd.replace(/'/g, "''")}'; ${resume}`;
   if (/^cmd/.test(nome)) return cwd.includes('"') ? resume : `cd /d "${cwd}" && ${resume}`;
@@ -111,7 +124,7 @@ async function passo(salvo) {
       continue;
     }
     // Shell novo no mesmo terminal: o core reabriu depois de reiniciar.
-    const linha = comando(d.argv?.[0], anotado.cwd, anotado.sessionId);
+    const linha = comando(d.argv?.[0], anotado.cwd, anotado.sessionId, await ficha(anotado.cwd, anotado.onde));
     anotado.shellPid = d.pid;
     mudou = true;
     if (linha) {

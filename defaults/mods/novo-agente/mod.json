@@ -1,0 +1,7 @@
+{
+  "place": "none",
+  "overlay": { "kind": "dialog", "width": 860, "height": 712 },
+  "palette": [
+    { "title": "Novo agente…", "command": "mod.open", "args": { "name": "novo-agente" }, "words": "criar agente novo bichinho avatar papel modelo claude agy programador revisora time" }
+  ]
+}
