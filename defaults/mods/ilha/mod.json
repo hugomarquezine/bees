@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Ilha",
+  "overlay": { "kind": "dialog", "width": 440, "height": 290 },
+  "palette": [
+    { "title": "Ilha: a janelinha no topo da tela", "command": "mod.open", "args": { "name": "ilha" }, "words": "ilha island topo janela flutuante avisos perguntas responder agentes ajustes" }
+  ]
+}

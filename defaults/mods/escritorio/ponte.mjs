@@ -712,7 +712,7 @@ Object.assign(acoes, {
   },
 });
 
-const PAINEIS = new Set(["recepcao", "plantao", "maquinas"]);
+const PAINEIS = new Set(["recepcao", "plantao", "maquinas", "escritorio", "ilha"]);
 const SEM_AGENTE = new Set(["painel", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar"]);  // ações que não falam com um agente
 const DEVOLVEM = new Set(["conversa", "plantao", "maquinas", "plantaoMontar", "plantaoMudar", "apagarSetor", "grupo", "grupoEnviar"]);   // ações que devolvem dados
 

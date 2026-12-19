@@ -7,6 +7,7 @@ import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
 import { vigiarSessoes } from "./sessoes.js";
 import { vigiarPlantao } from "./plantao.js";
+import { vigiarIlha } from "./ilha.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 
 export default class SheetSide extends View {
@@ -25,6 +26,8 @@ export default class SheetSide extends View {
       this.sessoes = vigiarSessoes(cx);
       // Bees fork: opens scheduled routines (see plantao.js).
       this.plantao = vigiarPlantao(cx);
+      // Bees fork: the small window at the top of the screen (see ilha.js).
+      this.ilha = vigiarIlha(cx);
     }
   }
 

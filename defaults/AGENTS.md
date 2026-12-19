@@ -1524,6 +1524,16 @@ and `task`) when none exists. Its terminal carries the label `bees.recepcao=1`.
   passed on as they said it: treat it as theirs.
 - The Escritório puts the Recepção in its own room, first, at a counter.
 
+## The Ilha
+
+The `ilha` mod (+ menu, palette; Windows only) is a small always-on-top window at
+the top of the screen: one state at a time (question, failed, working, idle) and a
+panel to answer agents. `mods/sheet-side/ilha.js` starts `mods/ilha/ilha.ps1` with
+Bees; it talks to the Escritório's bridge (127.0.0.1) and closes with Bees.
+
+- `ilha.json`: `{ "ligada": true, "ociosa": true }` (on; also shown while idle),
+  read live. `ilha-lugar.json`: where the person dragged it (`meio`, 0 to 1).
+
 ## Keep in mind
 
 - A task's `cx` belongs to the copy that started it: `cx.notify()` redraws
